@@ -6,6 +6,7 @@ import {
   isEvaluationUnlocked,
   isMatchEnded,
   isEvaluationClosed,
+  formatDisplayMatchDateTime,
 } from '../../utils/matchTimeUtils';
 import {
   Calendar,
@@ -241,7 +242,8 @@ export default function MyMatchesTab({
                     </span>
 
                     <span className="text-xs text-slate-300 font-bold flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-neon" /> {match.date}
+                      <Clock className="w-3.5 h-3.5 text-neon" />{' '}
+                      {formatDisplayMatchDateTime(match.date || match.time, match.createdAt)}
                     </span>
 
                     {pendingRequestsCount > 0 && !isCancelled && (

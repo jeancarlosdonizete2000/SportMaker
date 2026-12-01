@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { resolveClientIsoDate } from '../../utils/matchTimeUtils';
 import {
   CalendarClock,
   Plus,
@@ -103,31 +104,27 @@ function getTodayIso() {
 
 function formatDateLabelForStorage(isoDate) {
   const [y, m, d] = isoDate.split('-').map(Number);
+  return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+}
+
+function formatDateLabelForDisplay(isoDate) {
+  const [y, m, d] = isoDate.split('-').map(Number);
   const todayIso = getTodayIso();
   const tmr = new Date();
   tmr.setDate(tmr.getDate() + 1);
   const tomorrowIso = toIsoDate(tmr.getFullYear(), tmr.getMonth(), tmr.getDate());
-  const ddMm = `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
-  if (isoDate === todayIso) return `Hoje (${ddMm})`;
-  if (isoDate === tomorrowIso) return `Amanhã (${ddMm})`;
-  return `${ddMm}/${y}`;
+  const fullBr = `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+  if (isoDate === todayIso) return `Hoje (${fullBr})`;
+  if (isoDate === tomorrowIso) return `Amanhã (${fullBr})`;
+  return fullBr;
 }
 
 function bookingMatchesIsoDate(booking, isoDate) {
   if (!booking || booking.bookingStatus === 'cancelled') return false;
-  const label = String(booking.dateLabel || '').trim();
-  const [y, m, d] = isoDate.split('-');
-  const ddMm = `${d}/${m}`;
-  const ddMmYyyy = `${d}/${m}/${y}`;
-  const todayIso = getTodayIso();
-  const tmr = new Date();
-  tmr.setDate(tmr.getDate() + 1);
-  const tomorrowIso = toIsoDate(tmr.getFullYear(), tmr.getMonth(), tmr.getDate());
-
-  if (label === isoDate || label.includes(ddMmYyyy) || label.includes(ddMm)) return true;
-  if (isoDate === todayIso && label.startsWith('Hoje')) return true;
-  if (isoDate === tomorrowIso && label.startsWith('Amanhã')) return true;
-  return false;
+  if (booking.isoDate && /^\d{4}-\d{2}-\d{2}$/.test(booking.isoDate)) {
+    return booking.isoDate === isoDate;
+  }
+  return resolveClientIsoDate(booking.dateLabel || '', booking.createdAt) === isoDate;
 }
 
 export default function OwnerScheduleTab({
@@ -317,7 +314,7 @@ export default function OwnerScheduleTab({
     }
   };
 
-  const selectedDateDisplay = formatDateLabelForStorage(selectedDateIso);
+  const selectedDateDisplay = formatDateLabelForDisplay(selectedDateIso);
 
   return (
     <div className="space-y-8 pb-8">

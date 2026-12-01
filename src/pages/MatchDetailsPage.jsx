@@ -28,6 +28,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { ownerService } from '../services/ownerService';
+import { realtimeService } from '../services/realtimeService';
 import { MONGO_CONFIG } from '../services/mongoClient';
 import { useAuth } from '../context/AuthContext';
 import PlayerCard from '../components/cards/PlayerCard';
@@ -36,6 +37,7 @@ import {
   isEvaluationUnlocked,
   isMatchEnded,
   isEvaluationClosed,
+  formatDisplayMatchDateTime,
 } from '../utils/matchTimeUtils';
 import { MatchDetailsSkeleton } from '../components/ui/SkeletonLoaders';
 
@@ -103,6 +105,29 @@ export default function MatchDetailsPage({
   useEffect(() => {
     loadMatchDetails();
   }, [loadMatchDetails]);
+
+  // Atualiza os detalhes da partida em tempo real caso chegue convite, aceite do Host, pagamento ou cancelamento
+  useEffect(() => {
+    if (!matchId) return undefined;
+    const unsubscribe = realtimeService.subscribe(({ event, payload }) => {
+      const targetId = String(payload?.matchId || '');
+      if (
+        (event === 'match_updated' || event === 'notification') &&
+        targetId === String(matchId)
+      ) {
+        ownerService
+          .getMatchById(matchId, { forceRefresh: true })
+          .then((fresh) => {
+            if (fresh) {
+              setMatch(fresh);
+              if (onMatchUpdatedRef.current) onMatchUpdatedRef.current(fresh);
+            }
+          })
+          .catch(() => {});
+      }
+    });
+    return () => unsubscribe();
+  }, [matchId]);
 
   const targetMvpId =
     match?.evaluationSummary?.mvpPlayerId ||
@@ -424,10 +449,15 @@ export default function MatchDetailsPage({
                 : ['Fair Play'],
         }));
 
-  const mvpPlayer =
-    ratedPlayersList.find((p) => String(p.id) === String(summary.mvpPlayerId)) ||
-    [...ratedPlayersList].sort((a, b) => (b.score || 0) - (a.score || 0))[0] ||
-    null;
+  // O MVP da partida só é definido e exibido após o término oficial da votação (evaluationClosed)
+  const mvpPlayer = evaluationClosed
+    ? ratedPlayersList.find((p) => String(p.id) === String(summary.mvpPlayerId)) ||
+      [...ratedPlayersList].sort((a, b) => (b.score || 0) - (a.score || 0))[0] ||
+      null
+    : null;
+
+  const votedCount = approvedParticipants.filter((p) => Boolean(p.evaluated)).length;
+  const totalVoters = Math.max(1, approvedParticipants.length);
 
   const LEGACY_THEME_MAP = {
     'gold-toty': 'card-ouro-pro',
@@ -556,7 +586,8 @@ export default function MatchDetailsPage({
             </span>
 
             <span className="px-2.5 py-1 rounded-lg bg-white/5 text-slate-200 border border-white/10 text-xs font-bold flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-neon" /> {match.date || match.time}
+              <Clock className="w-3.5 h-3.5 text-neon" />{' '}
+              {formatDisplayMatchDateTime(match.date || match.time, match.createdAt)}
             </span>
           </div>
 
@@ -807,8 +838,37 @@ export default function MatchDetailsPage({
       {/* DESTAQUE PREMIUM DO MVP + AVALIAÇÃO DA PARTIDA + NOTAS DOS JOGADORES (PARTIDA ENCERRADA) */}
       {matchEnded && !isCancelled && (
         <div className="space-y-6">
-          {/* Card MVP Premium Animado */}
-          {mvpPlayer && (
+          {/* Aviso enquanto a votação ainda está em andamento (MVP oculto até encerrar) */}
+          {!evaluationClosed && (
+            <div className="glass-card rounded-3xl p-6 sm:p-7 border border-amber-400/40 bg-gradient-to-r from-amber-500/10 via-dark-900 to-dark-950 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-1.5 text-xs font-display font-black uppercase tracking-wider text-amber-300">
+                  <Clock className="w-4 h-4 text-amber-400" />
+                  Votação em Andamento ({votedCount}/{totalVoters} votos)
+                </span>
+                <h2 className="font-display font-black text-xl sm:text-2xl text-white">
+                  O Craque da Partida (MVP) será revelado ao término da votação!
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-300">
+                  Assim que todos os atletas confirmados avaliarem a partida ou o período de votação encerrar, o MVP oficial será exibido aqui.
+                </p>
+              </div>
+
+              {isAlreadyInMatch && !match.evaluated && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/app/avaliar/${match.id}`)}
+                  className="shrink-0 px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-dark-950 font-display font-black text-xs sm:text-sm shadow-[0_0_20px_rgba(251,191,36,0.4)] transition-all flex items-center justify-center gap-2"
+                >
+                  <Star className="w-4 h-4 fill-dark-950" />
+                  <span>Votar Agora</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Card MVP Premium Animado — exibido SOMENTE após o término da votação */}
+          {evaluationClosed && mvpPlayer && (
             <motion.div
               initial={{ opacity: 0, y: 16, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -1137,7 +1197,9 @@ export default function MatchDetailsPage({
               </p>
               <p>
                 <strong className="text-white">Horário Agendado:</strong>{' '}
-                <span className="text-neon font-bold">{match.date || match.time}</span>
+                <span className="text-neon font-bold">
+                  {formatDisplayMatchDateTime(match.date || match.time, match.createdAt)}
+                </span>
               </p>
             </div>
           </div>

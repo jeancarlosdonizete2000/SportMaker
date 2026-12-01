@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { formatDisplayDateOnly } from '../../utils/matchTimeUtils';
 import {
   DollarSign,
   TrendingUp,
@@ -771,7 +772,7 @@ export default function OwnerEarningsTab({
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="px-2 py-0.5 rounded bg-white/10 text-white text-[11px] font-bold">
-                        {booking.dateLabel} • {booking.slotTime}
+                        {formatDisplayDateOnly(booking.dateLabel, booking.createdAt)} • {booking.slotTime}
                       </span>
                       <span className="text-xs font-bold text-white flex items-center gap-1.5 flex-wrap">
                         {booking.customerName}

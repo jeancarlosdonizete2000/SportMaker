@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { useBooking } from '../hooks/useBooking';
 import { ownerService } from '../services/ownerService';
+import { realtimeService } from '../services/realtimeService';
 import {
   locationService,
   calculateHaversineDistanceKm,
@@ -170,6 +171,64 @@ export default function UserHomePage({
         }
       })
       .catch(() => {});
+  }, [user?._id]);
+
+  // Conexão em tempo real (SSE + fallback inteligente) para atualizar notificações, convites e partidas sem F5
+  useEffect(() => {
+    if (!user?._id) return undefined;
+
+    realtimeService.connect(user._id);
+
+    const refreshUserMatchesAndLobbies = () => {
+      ownerService
+        .getMyMatches({ forceRefresh: true })
+        .then((list) => {
+          if (Array.isArray(list)) {
+            setMyMatches(list);
+            setRequestedLobbyIds(
+              list
+                .filter((m) => String(m.hostId) !== String(user._id))
+                .map((m) => String(m.id))
+            );
+          }
+        })
+        .catch(() => {});
+
+      ownerService
+        .getPublicLobbies({ forceRefresh: true })
+        .then((list) => {
+          if (Array.isArray(list)) {
+            setPublicLobbies(list);
+          }
+        })
+        .catch(() => {});
+    };
+
+    const unsubscribe = realtimeService.subscribe(({ event, payload }) => {
+      if (event === 'notification' && payload) {
+        const incomingId = String(payload.id || payload._id || '');
+        setNotifications((prev) => {
+          if (
+            incomingId &&
+            prev.some((n) => String(n.id || n._id) === incomingId)
+          ) {
+            return prev;
+          }
+          return [payload, ...prev];
+        });
+
+        if (payload.matchId || String(payload.type || '').startsWith('match_')) {
+          refreshUserMatchesAndLobbies();
+        }
+      } else if (event === 'match_updated') {
+        refreshUserMatchesAndLobbies();
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      realtimeService.disconnect();
+    };
   }, [user?._id]);
 
   const allArenas = useMemo(() => {

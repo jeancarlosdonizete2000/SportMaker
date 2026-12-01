@@ -1,6 +1,18 @@
 import React, { useState } from 'react';
 import { X, CalendarClock, User, Phone, DollarSign, CheckCircle2 } from 'lucide-react';
 
+function getTodayIso() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+}
+
+function isoToBr(iso) {
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+}
+
 export default function OwnerNewBookingModal({
   isOpen,
   arena,
@@ -8,7 +20,7 @@ export default function OwnerNewBookingModal({
   onConfirmBooking,
 }) {
   const [courtId, setCourtId] = useState(arena?.courts?.[0]?.id || 'c1');
-  const [dateLabel, setDateLabel] = useState('Hoje');
+  const [dateIso, setDateIso] = useState(getTodayIso);
   const [slotTime, setSlotTime] = useState('20:00');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('(11) 9');
@@ -48,7 +60,7 @@ export default function OwnerNewBookingModal({
         courtName: selectedCourt?.name || 'Quadra Principal',
         surface: selectedCourt?.surface || 'Grama Sintética',
         sport: selectedCourt?.sport || 'Futebol Society',
-        dateLabel,
+        dateLabel: isoToBr(dateIso),
         slotTime,
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
@@ -125,17 +137,16 @@ export default function OwnerNewBookingModal({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-1">
               <label className="block text-xs font-bold text-slate-300 mb-1">
-                Dia
+                Data
               </label>
-              <select
-                value={dateLabel}
-                onChange={(e) => setDateLabel(e.target.value)}
-                className="w-full bg-dark-950 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white"
-              >
-                <option value="Hoje" className="bg-dark-900">Hoje</option>
-                <option value="Amanhã" className="bg-dark-900">Amanhã</option>
-                <option value="Sábado" className="bg-dark-900">Sábado</option>
-              </select>
+              <input
+                type="date"
+                required
+                min={getTodayIso()}
+                value={dateIso}
+                onChange={(e) => setDateIso(e.target.value)}
+                className="w-full bg-dark-950 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
             </div>
 
             <div className="sm:col-span-1">

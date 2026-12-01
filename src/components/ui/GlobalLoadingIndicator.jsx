@@ -38,11 +38,13 @@ export default function GlobalLoadingIndicator() {
     };
 
     window.fetch = async (...args) => {
-      startTracking();
+      const urlStr = typeof args[0] === 'string' ? args[0] : String(args[0]?.url || '');
+      const isSilentSync = urlStr.includes('/realtime/');
+      if (!isSilentSync) startTracking();
       try {
         return await originalFetch(...args);
       } finally {
-        stopTracking();
+        if (!isSilentSync) stopTracking();
       }
     };
 

@@ -187,3 +187,72 @@ export function formatLobbyDateLabel(match) {
   if (dayDiff === 1) return `Amanhã (${dd}/${mm}), ${hh}:${min}`;
   return `${dd}/${mm}, ${hh}:${min}`;
 }
+
+/**
+ * Resolve a data ISO exata (YYYY-MM-DD) a partir de qualquer string de data ("Hoje (01/12/2026)",
+ * "Amanhã (02/12)", "01/12/2026", "Hoje") usando `referenceDate` (ex.: createdAt) como âncora.
+ */
+export function resolveClientIsoDate(dateStr = '', referenceDate = null) {
+  const raw = String(dateStr || '').trim();
+  const base =
+    referenceDate && !Number.isNaN(new Date(referenceDate).getTime())
+      ? new Date(referenceDate)
+      : new Date();
+
+  const fullBr = raw.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if (fullBr) return `${fullBr[3]}-${fullBr[2]}-${fullBr[1]}`;
+
+  const iso = raw.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+
+  const shortBr = raw.match(/(\d{2})\/(\d{2})/);
+  if (shortBr) return `${base.getFullYear()}-${shortBr[2]}-${shortBr[1]}`;
+
+  const target = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  if (raw.toLowerCase().includes('amanh')) {
+    target.setDate(target.getDate() + 1);
+  }
+  const y = target.getFullYear();
+  const m = String(target.getMonth() + 1).padStart(2, '0');
+  const d = String(target.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Formata apenas a data: mostra "Hoje (DD/MM/YYYY)" ou "Amanhã (DD/MM/YYYY)" somente se
+ * corresponder ao dia atual/seguinte real; caso o dia já tenha passado (ou seja outro dia),
+ * remove "Hoje"/"Amanhã" e retorna apenas "DD/MM/YYYY".
+ */
+export function formatDisplayDateOnly(dateStr = '', referenceDate = null) {
+  if (!dateStr) return '';
+  const isoDate = resolveClientIsoDate(dateStr, referenceDate);
+  const m = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return dateStr;
+  const [, yyyy, mm, dd] = m;
+  const brDate = `${dd}/${mm}/${yyyy}`;
+
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+  const tmr = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const tomorrowIso = `${tmr.getFullYear()}-${String(tmr.getMonth() + 1).padStart(2, '0')}-${String(
+    tmr.getDate()
+  ).padStart(2, '0')}`;
+
+  if (isoDate === todayIso) return `Hoje (${brDate})`;
+  if (isoDate === tomorrowIso) return `Amanhã (${brDate})`;
+  return brDate;
+}
+
+/**
+ * Formata data + horário da partida removendo "Hoje"/"Amanhã" assim que o dia passa.
+ */
+export function formatDisplayMatchDateTime(dateTimeStr = '', referenceDate = null) {
+  const raw = String(dateTimeStr || '').trim();
+  if (!raw) return '';
+  const hm = raw.match(/(\d{1,2}):(\d{2})/);
+  const timePart = hm ? `${String(hm[1]).padStart(2, '0')}:${hm[2]}` : '';
+  const datePart = formatDisplayDateOnly(raw, referenceDate);
+  return timePart ? `${datePart}, ${timePart}` : datePart;
+}

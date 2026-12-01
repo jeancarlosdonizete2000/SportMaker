@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useNavigate, NavLink } from 'react-router-dom'
 import { LogOut, RefreshCw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ownerService } from '../services/ownerService';
+import { realtimeService } from '../services/realtimeService';
 import OwnerSidebar from '../components/layout/OwnerSidebar';
 import OwnerMobileBottomNav from '../components/layout/OwnerMobileBottomNav';
 import OwnerEarningsTab from '../components/owner/OwnerEarningsTab';
@@ -67,6 +68,21 @@ export default function OwnerHomePage() {
   useEffect(() => {
     loadOwnerDashboard(false);
   }, [loadOwnerDashboard]);
+
+  // Atualiza em tempo real o painel do proprietário quando atletas reservam ou cancelam horários
+  useEffect(() => {
+    if (!user?._id) return undefined;
+    realtimeService.connect(user._id);
+    const unsubscribe = realtimeService.subscribe(({ event }) => {
+      if (event === 'owner_dashboard_updated' || event === 'notification') {
+        loadOwnerDashboard(true);
+      }
+    });
+    return () => {
+      unsubscribe();
+      realtimeService.disconnect();
+    };
+  }, [user?._id, loadOwnerDashboard]);
 
   const handleSaveArena = async (arenaId, updates) => {
     const updatedArena = await ownerService.updateArena(arenaId, updates);

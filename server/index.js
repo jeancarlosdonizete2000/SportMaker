@@ -450,6 +450,80 @@ const OwnerFinanceEntry =
   mongoose.models.OwnerFinanceEntry ||
   mongoose.model('OwnerFinanceEntry', OwnerFinanceEntrySchema);
 
+// ============================================================================
+// MOTOR DE TEMPO REAL (SSE - SERVER-SENT EVENTS) EM MEMÓRIA — ZERO CARGA NO MONGODB
+// ============================================================================
+const realtimeClients = new Map(); // userId -> Set<ServerResponse>
+
+function addRealtimeClient(userId, res) {
+  const uid = String(userId || '').trim();
+  if (!uid) return;
+  if (!realtimeClients.has(uid)) {
+    realtimeClients.set(uid, new Set());
+  }
+  realtimeClients.get(uid).add(res);
+}
+
+function removeRealtimeClient(userId, res) {
+  const uid = String(userId || '').trim();
+  if (!uid || !realtimeClients.has(uid)) return;
+  const set = realtimeClients.get(uid);
+  set.delete(res);
+  if (set.size === 0) {
+    realtimeClients.delete(uid);
+  }
+}
+
+function emitRealtimeToUser(userId, event, payload = {}) {
+  const uid = String(userId || '').trim();
+  if (!uid) return;
+  const clients = realtimeClients.get(uid);
+  if (!clients || clients.size === 0) return;
+
+  const data = `data: ${JSON.stringify({
+    event,
+    payload,
+    serverTime: new Date().toISOString(),
+  })}\n\n`;
+
+  for (const clientRes of clients) {
+    try {
+      clientRes.write(data);
+    } catch {
+      clients.delete(clientRes);
+    }
+  }
+}
+
+function emitRealtimeToUsers(userIds = [], event, payload = {}) {
+  const uniqueIds = new Set(
+    (userIds || []).map((id) => String(id || '').trim()).filter(Boolean)
+  );
+  for (const uid of uniqueIds) {
+    emitRealtimeToUser(uid, event, payload);
+  }
+}
+
+function emitMatchUpdateToInvolved(matchDoc) {
+  if (!matchDoc) return;
+  const ids = new Set();
+  if (matchDoc.hostId) ids.add(String(matchDoc.hostId));
+  if (Array.isArray(matchDoc.participants)) {
+    matchDoc.participants.forEach((p) => {
+      if (p?.userId) ids.add(String(p.userId));
+    });
+  }
+  if (Array.isArray(matchDoc.invitedUserIds)) {
+    matchDoc.invitedUserIds.forEach((invId) => {
+      if (invId) ids.add(String(invId));
+    });
+  }
+  emitRealtimeToUsers(Array.from(ids), 'match_updated', {
+    matchId: String(matchDoc._id || matchDoc.id || ''),
+    status: matchDoc.status || '',
+  });
+}
+
 // Schema Mongoose para Notificações dos Usuários (Cancelamentos, Reembolsos, Convites)
 const NotificationSchema = new mongoose.Schema(
   {
@@ -468,6 +542,30 @@ const NotificationSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+NotificationSchema.index({ userId: 1, createdAt: -1 });
+
+// Dispara automaticamente via SSE para o usuário sempre que uma notificação for criada (create/save ou insertMany)
+NotificationSchema.post('save', function (doc) {
+  if (!doc?.userId) return;
+  const plain = doc.toObject ? doc.toObject() : doc;
+  emitRealtimeToUser(plain.userId, 'notification', {
+    ...plain,
+    id: String(plain._id),
+  });
+});
+
+NotificationSchema.post('insertMany', function (docs) {
+  if (!Array.isArray(docs)) return;
+  for (const doc of docs) {
+    if (!doc?.userId) continue;
+    const plain = doc.toObject ? doc.toObject() : doc;
+    emitRealtimeToUser(plain.userId, 'notification', {
+      ...plain,
+      id: String(plain._id),
+    });
+  }
+});
 
 const Notification =
   mongoose.models.Notification || mongoose.model('Notification', NotificationSchema);
@@ -1122,6 +1220,9 @@ function getAuthenticatedUserFromReq(req) {
     const cookies = parseCookiesFromHeader(req.headers.cookie || '');
     token = cookies[AUTH_COOKIE_NAME] || null;
   }
+  if (!token && req.query?.token) {
+    token = String(req.query.token).trim();
+  }
   if (!token) return null;
   return verifyJwtToken(token);
 }
@@ -1180,6 +1281,41 @@ function getServerTodayIso() {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+function getServerTomorrowIso() {
+  const tmr = new Date();
+  tmr.setDate(tmr.getDate() + 1);
+  const y = tmr.getFullYear();
+  const m = String(tmr.getMonth() + 1).padStart(2, '0');
+  const d = String(tmr.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function isoToBrDate(isoDate = '') {
+  const match = String(isoDate).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return isoDate;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+// Formata dinamicamente uma data (sem hora): exibe "Hoje (DD/MM/YYYY)" ou "Amanhã (DD/MM/YYYY)"
+// apenas enquanto for de fato aquele dia; quando o dia passa, deixa apenas "DD/MM/YYYY".
+function formatServerDynamicDateOnly(dateLabel = '', createdAt = null) {
+  const isoDate = resolveBookingIsoDate(dateLabel, createdAt);
+  const brDate = isoToBrDate(isoDate);
+  if (isoDate === getServerTodayIso()) return `Hoje (${brDate})`;
+  if (isoDate === getServerTomorrowIso()) return `Amanhã (${brDate})`;
+  return brDate;
+}
+
+// Formata dinamicamente data + hora da partida: retira "Hoje" / "Amanhã" assim que o dia vira
+function formatServerDynamicMatchTime(timeStr = '', createdAt = null) {
+  const raw = String(timeStr || '').trim();
+  if (!raw) return '';
+  const hm = raw.match(/(\d{1,2}):(\d{2})/);
+  const timePart = hm ? `${String(hm[1]).padStart(2, '0')}:${hm[2]}` : '';
+  const datePart = formatServerDynamicDateOnly(raw, createdAt);
+  return timePart ? `${datePart}, ${timePart}` : datePart;
 }
 
 // GET /api/arenas - Lista arenas cadastradas no MongoDB + horários já reservados (bookedSlots apenas de hoje em diante)
@@ -1306,9 +1442,18 @@ app.get('/api/owner/dashboard', async (req, res) => {
     const grossRevenue = totalRevenue + extraIncome;
     const netProfit = grossRevenue - totalExpenses;
 
+    const formattedBookings = bookings.map((doc) => {
+      const b = doc.toObject ? doc.toObject() : doc;
+      return {
+        ...b,
+        isoDate: resolveBookingIsoDate(b.dateLabel, b.createdAt),
+        dateLabel: formatServerDynamicDateOnly(b.dateLabel, b.createdAt),
+      };
+    });
+
     return res.json({
       arenas,
-      bookings,
+      bookings: formattedBookings,
       financeEntries,
       metrics: {
         totalRevenue,
@@ -1639,7 +1784,7 @@ app.post('/api/owner/bookings', async (req, res) => {
       courtName: resolvedCourtName,
       surface: surface || arena.courts?.[0]?.surface || 'Grama Sintética',
       sport: sport || arena.courts?.[0]?.sport || 'Futebol Society',
-      dateLabel: resolvedDateLabel,
+      dateLabel: isoToBrDate(targetIsoDate),
       slotTime: resolvedSlotTime,
       customerName: customerName || (isManualBlock ? eventTitle || 'Compromisso / Manutenção' : 'Cliente Presencial'),
       customerPhone: customerPhone || (isManualBlock ? 'Bloqueio Interno' : '(11) 99999-0000'),
@@ -1658,6 +1803,11 @@ app.post('/api/owner/bookings', async (req, res) => {
     });
 
     invalidateServerArenasCache();
+    if (arena.ownerId) {
+      emitRealtimeToUser(String(arena.ownerId), 'owner_dashboard_updated', {
+        arenaId: String(arena._id),
+      });
+    }
     return res.status(201).json({ booking: newBooking, arena });
   } catch (err) {
     return res.status(500).json({ message: err.message || 'Erro ao criar agendamento.' });
@@ -2252,6 +2402,33 @@ function formatMatchForClient(doc, currentUserId) {
     .sort((a, b) => Number(Boolean(b.isPro)) - Number(Boolean(a.isPro)));
 
   const confirmedCount = Math.max(1, approvedParticipants.length);
+  const dynamicTime = formatServerDynamicMatchTime(m.time, m.createdAt);
+
+  // Verifica se a janela de votação já terminou (todos os confirmados avaliaram OU 2h após o início da partida)
+  const startDate = parseServerMatchDate(m.time, m.createdAt);
+  const votingTimeExpired = startDate
+    ? Date.now() >= startDate.getTime() + 2 * 60 * 60 * 1000
+    : false;
+  const allApprovedVoted =
+    approvedParticipants.length > 0 &&
+    approvedParticipants.every((p) => Boolean(p.evaluated));
+  const isVotingFinished =
+    String(m.status || '').toLowerCase().includes('avaliações concluídas') ||
+    allApprovedVoted ||
+    votingTimeExpired;
+
+  // Só libera os dados do vencedor MVP após o término oficial da votação
+  const safeEvaluationSummary = m.evaluationSummary
+    ? isVotingFinished
+      ? m.evaluationSummary
+      : {
+          ...m.evaluationSummary,
+          mvpPlayerId: '',
+          mvpPlayerName: '',
+          mvpPlayerAvatar: '',
+          mvpScore: null,
+        }
+    : null;
 
   return {
     id: String(m._id),
@@ -2263,8 +2440,8 @@ function formatMatchForClient(doc, currentUserId) {
     arena: m.arena,
     neighborhood: m.neighborhood || 'Região Verificada',
     distance: m.distance || '1.5 km',
-    time: m.time,
-    date: m.time,
+    time: dynamicTime,
+    date: dynamicTime,
     totalSlots: m.totalSlots || 14,
     filledSlots: confirmedCount,
     playersCount: `${confirmedCount}/${m.totalSlots || 14}`,
@@ -2308,7 +2485,7 @@ function formatMatchForClient(doc, currentUserId) {
     participants: allParticipants,
     approvedParticipants,
     pendingParticipants,
-    evaluationSummary: m.evaluationSummary || null,
+    evaluationSummary: safeEvaluationSummary,
   };
 }
 
@@ -2438,6 +2615,12 @@ app.post('/api/matches', async (req, res) => {
 
     const payload = req.body || {};
     const isPro = Boolean(user.isPro && user.proStatus === 'active');
+    const rawMatchTime = String(payload.time || payload.date || 'Hoje, 20:00').trim();
+    const matchIsoDate = resolveBookingIsoDate(rawMatchTime, new Date());
+    const hmMatch = rawMatchTime.match(/(\d{1,2}):(\d{2})/);
+    const cleanStorageMatchTime = `${isoToBrDate(matchIsoDate)}, ${
+      hmMatch ? `${String(hmMatch[1]).padStart(2, '0')}:${hmMatch[2]}` : '20:00'
+    }`;
 
     const newMatch = await Match.create({
       hostId: String(user._id),
@@ -2452,7 +2635,7 @@ app.post('/api/matches', async (req, res) => {
       arena: payload.arena || 'Arena Esportiva',
       neighborhood: payload.neighborhood || '',
       distance: payload.distance || '1.5 km',
-      time: payload.time || payload.date || 'Hoje, 20:00',
+      time: cleanStorageMatchTime,
       totalSlots: Number(payload.totalSlots) || 14,
       filledSlots: 1,
       pricePerPlayer: Number(payload.pricePerPlayer) || 20,
@@ -2512,6 +2695,7 @@ app.post('/api/matches/:id/join', async (req, res) => {
       ).length;
       match.filledSlots = Math.max(1, approvedCount);
       await match.save();
+      emitMatchUpdateToInvolved(match);
       return res.json({
         joined: false,
         match: formatMatchForClient(match, userId),
@@ -2597,6 +2781,7 @@ app.post('/api/matches/:id/join', async (req, res) => {
       }
     }
 
+    emitMatchUpdateToInvolved(match);
     return res.json({
       joined: true,
       match: formatMatchForClient(match, userId),
@@ -2709,6 +2894,7 @@ app.post('/api/matches/:id/participants/:targetUserId/respond', async (req, res)
           read: false,
         }).catch(() => {});
 
+        emitMatchUpdateToInvolved(match);
         return res.json({
           message: `Solicitação de ${acceptedName} aceita! Enviamos uma notificação de aguardando pagamento para ele.`,
           match: formatMatchForClient(match, currentUserId),
@@ -2762,11 +2948,13 @@ app.post('/api/matches/:id/participants/:targetUserId/respond', async (req, res)
         }).catch(() => {});
       }
 
+      emitMatchUpdateToInvolved(match);
       return res.json({
         message: `${acceptedName} foi aceito na partida!`,
         match: formatMatchForClient(match, currentUserId),
       });
     } else {
+      const removedUserId = String(match.participants[partIdx].userId || '');
       const removedName = match.participants[partIdx].name;
       match.participants.splice(partIdx, 1);
       match.markModified('participants');
@@ -2775,6 +2963,13 @@ app.post('/api/matches/:id/participants/:targetUserId/respond', async (req, res)
       ).length;
       match.filledSlots = Math.max(1, approvedCount);
       await match.save();
+
+      emitMatchUpdateToInvolved(match);
+      if (removedUserId) {
+        emitRealtimeToUser(removedUserId, 'match_updated', {
+          matchId: String(match._id),
+        });
+      }
 
       return res.json({
         message: `Solicitação de ${removedName} recusada.`,
@@ -2848,6 +3043,7 @@ app.post('/api/matches/:id/invite/respond', async (req, res) => {
         match.markModified('participants');
         await match.save();
 
+        emitMatchUpdateToInvolved(match);
         return res.json({
           accepted: true,
           requiresPayment: true,
@@ -2906,6 +3102,7 @@ app.post('/api/matches/:id/invite/respond', async (req, res) => {
         }).catch(() => {});
       }
 
+      emitMatchUpdateToInvolved(match);
       return res.json({
         accepted: true,
         message: 'Convite aceito! Você já está confirmado nesta partida.',
@@ -2914,6 +3111,7 @@ app.post('/api/matches/:id/invite/respond', async (req, res) => {
     }
 
     await match.save();
+    emitMatchUpdateToInvolved(match);
     return res.json({
       accepted: false,
       message: 'Você recusou o convite para esta partida.',
@@ -3009,6 +3207,7 @@ app.post('/api/matches/:id/pay-share', async (req, res) => {
       }
     }
 
+    emitMatchUpdateToInvolved(match);
     return res.json({
       ok: true,
       message: 'Pagamento confirmado! Sua vaga na partida está garantida.',
@@ -3201,6 +3400,21 @@ app.delete('/api/matches/:id', async (req, res) => {
         await Notification.insertMany(notifDocs).catch(() => {});
       }
 
+      emitMatchUpdateToInvolved(match);
+      if (match.arenaId && mongoose.Types.ObjectId.isValid(match.arenaId)) {
+        Arena.findById(match.arenaId)
+          .select('ownerId')
+          .lean()
+          .then((a) => {
+            if (a?.ownerId) {
+              emitRealtimeToUser(String(a.ownerId), 'owner_dashboard_updated', {
+                arenaId: String(match.arenaId),
+              });
+            }
+          })
+          .catch(() => {});
+      }
+
       return res.json({
         ok: true,
         cancelled: true,
@@ -3214,6 +3428,7 @@ app.delete('/api/matches/:id', async (req, res) => {
       match.filledSlots = Math.max(1, approvedCount);
       match.markModified('participants');
       await match.save();
+      emitMatchUpdateToInvolved(match);
 
       return res.json({
         ok: true,
@@ -3321,13 +3536,29 @@ app.post('/api/evaluations', async (req, res) => {
               }
             }
           }
+        }
 
-          const sortedRatings = [...playerRatings].sort(
+        // Consolida as notas médias acumuladas de todos os participantes aprovados da partida
+        const approved = (match.participants || []).filter(
+          (p) => (p.requestStatus || 'approved') === 'approved'
+        );
+
+        if (Array.isArray(playerRatings) && playerRatings.length > 0) {
+          const consolidatedRatings = (approved.length > 0 ? approved : match.participants).map(
+            (p) => ({
+              id: String(p.userId || ''),
+              name: p.name || 'Atleta',
+              avatar: p.avatar || '',
+              score:
+                typeof p.matchScore === 'number' ? Number(p.matchScore.toFixed(1)) : 8.5,
+              badges: Array.isArray(p.matchBadges) ? p.matchBadges : [],
+            })
+          );
+
+          const sortedConsolidated = [...consolidatedRatings].sort(
             (a, b) => (Number(b.score) || 0) - (Number(a.score) || 0)
           );
-          const mvpEntry =
-            playerRatings.find((p) => String(p.id) === String(mvpPlayerId)) ||
-            sortedRatings[0];
+          const mvpEntry = sortedConsolidated[0] || null;
 
           match.evaluationSummary = {
             arenaStars: arenaStars || match.evaluationSummary?.arenaStars || 5,
@@ -3338,23 +3569,26 @@ app.post('/api/evaluations', async (req, res) => {
             mvpPlayerId: mvpEntry ? String(mvpEntry.id || '') : '',
             mvpPlayerName: mvpEntry?.name || '',
             mvpPlayerAvatar: mvpEntry?.avatar || '',
-            mvpScore: typeof mvpEntry?.score === 'number' ? Number(mvpEntry.score.toFixed(1)) : 9.5,
-            playerRatings: playerRatings.map((pr) => ({
-              id: String(pr.id || ''),
-              name: pr.name || 'Atleta',
-              avatar: pr.avatar || '',
-              score: typeof pr.score === 'number' ? Number(pr.score.toFixed(1)) : 8.5,
-              badges: Array.isArray(pr.badges) ? pr.badges : [],
-            })),
+            mvpScore:
+              typeof mvpEntry?.score === 'number' ? Number(mvpEntry.score.toFixed(1)) : 9.5,
+            playerRatings: consolidatedRatings,
           };
         }
 
-        const approved = (match.participants || []).filter(
-          (p) => (p.requestStatus || 'approved') === 'approved'
-        );
-        if (approved.length > 0 && approved.every((p) => Boolean(p.evaluated))) {
+        const wasAlreadyClosed = String(match.status || '')
+          .toLowerCase()
+          .includes('avaliações concluídas');
+        const allVotedNow =
+          approved.length > 0 && approved.every((p) => Boolean(p.evaluated));
+
+        if (allVotedNow && !wasAlreadyClosed) {
           match.status = 'Partida Encerrada • Avaliações Concluídas';
+          const finalMvpId = match.evaluationSummary?.mvpPlayerId;
+          if (finalMvpId && mongoose.Types.ObjectId.isValid(finalMvpId)) {
+            await User.findByIdAndUpdate(finalMvpId, { $inc: { mvpCount: 1 } }).catch(() => {});
+          }
         }
+        match.markModified('participants');
         await match.save();
       }
     }
@@ -3388,11 +3622,6 @@ app.post('/api/evaluations', async (req, res) => {
       }
     }
 
-    // Incrementa MVP se o mvpPlayerId for um usuário válido do banco
-    if (mvpPlayerId && mongoose.Types.ObjectId.isValid(mvpPlayerId)) {
-      await User.findByIdAndUpdate(mvpPlayerId, { $inc: { mvpCount: 1 } });
-    }
-
     return res.json({
       ok: true,
       message: 'Avaliação computada com sucesso!',
@@ -3405,8 +3634,100 @@ app.post('/api/evaluations', async (req, res) => {
 });
 
 // ============================================================================
-// ENDPOINTS DE NOTIFICAÇÕES DO USUÁRIO (CANCELAMENTOS, REEMBOLSOS, ETC.)
+// ENDPOINTS DE TEMPO REAL (SSE STREAM + DELTA POLL FALLBACK) & NOTIFICAÇÕES
 // ============================================================================
+
+// GET /api/realtime/stream - Conexão persistente SSE (zero consultas de espera no MongoDB)
+app.get('/api/realtime/stream', (req, res) => {
+  const decoded = getAuthenticatedUserFromReq(req);
+  if (!decoded || !decoded.sub) {
+    return res.status(401).json({ message: 'Não autorizado.' });
+  }
+
+  const userId = String(decoded.sub);
+
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  if (typeof res.flushHeaders === 'function') {
+    res.flushHeaders();
+  }
+
+  // Em ambiente serverless efêmero (Vercel), avisa o cliente para usar delta-sync sob demanda e encerra rápido
+  if (process.env.VERCEL) {
+    res.write(
+      `data: ${JSON.stringify({
+        event: 'connected',
+        payload: { mode: 'serverless' },
+        serverTime: new Date().toISOString(),
+      })}\n\n`
+    );
+    return res.end();
+  }
+
+  addRealtimeClient(userId, res);
+  res.write(
+    `data: ${JSON.stringify({
+      event: 'connected',
+      payload: { mode: 'sse_live' },
+      serverTime: new Date().toISOString(),
+    })}\n\n`
+  );
+
+  // Heartbeat leve a cada 25s para manter proxies (Railway / Render / Nginx / Cloudflare) vivos
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(`: ping ${Date.now()}\n\n`);
+    } catch {
+      clearInterval(heartbeat);
+      removeRealtimeClient(userId, res);
+    }
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    removeRealtimeClient(userId, res);
+  });
+});
+
+// GET /api/realtime/poll?since=ISO - Delta sync ultraleve por índice composto { userId: 1, createdAt: -1 }
+app.get('/api/realtime/poll', async (req, res) => {
+  try {
+    const decoded = getAuthenticatedUserFromReq(req);
+    if (!decoded || !decoded.sub) {
+      return res.status(401).json({ message: 'Não autorizado.' });
+    }
+
+    const userId = String(decoded.sub);
+    const sinceRaw = String(req.query.since || '').trim();
+    const sinceDate =
+      sinceRaw && !Number.isNaN(new Date(sinceRaw).getTime())
+        ? new Date(sinceRaw)
+        : new Date(Date.now() - 30000);
+
+    const serverTime = new Date().toISOString();
+    const freshList = await Notification.find({
+      userId,
+      createdAt: { $gt: sinceDate },
+    })
+      .sort({ createdAt: 1 })
+      .limit(20)
+      .lean();
+
+    if (freshList.length === 0) {
+      return res.json({ changed: false, serverTime });
+    }
+
+    return res.json({
+      changed: true,
+      serverTime,
+      notifications: freshList.map((n) => ({ ...n, id: String(n._id) })),
+    });
+  } catch (err) {
+    return res.status(500).json({ changed: false });
+  }
+});
 
 app.get('/api/notifications', async (req, res) => {
   try {

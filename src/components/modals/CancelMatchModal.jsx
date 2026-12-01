@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, Calendar, MapPin, X, XCircle } from 'lucide-react';
+import { formatDisplayMatchDateTime } from '../../utils/matchTimeUtils';
 
 export default function CancelMatchModal({
   match,
@@ -56,7 +57,7 @@ export default function CancelMatchModal({
           </p>
           <p className="text-xs text-slate-300 flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5 text-neon shrink-0" />
-            <span>{match.date || match.time}</span>
+            <span>{formatDisplayMatchDateTime(match.date || match.time, match.createdAt)}</span>
           </p>
         </div>
 
