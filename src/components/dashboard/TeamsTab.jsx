@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Shield,
   Trophy,
@@ -81,6 +82,7 @@ export function TeamEmblemPreview({ emblem, size = 'lg' }) {
 
 export default function TeamsTab() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [isCreating, setIsCreating] = useState(false);
 
   const [teamName, setTeamName] = useState('Real Sport Maker FC');
@@ -221,10 +223,11 @@ export default function TeamsTab() {
           <button
             type="button"
             onClick={() => setIsCreating(false)}
-            className="shrink-0 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-display font-extrabold text-xs sm:text-sm flex items-center gap-2 transition-all"
+            aria-label="Voltar para Meus Times"
+            className="shrink-0 p-2.5 sm:px-5 sm:py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-display font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all"
           >
             <ArrowLeft className="w-4 h-4 text-neon" />
-            Voltar para Meus Times
+            <span className="hidden sm:inline">Voltar para Meus Times</span>
           </button>
         ) : (
           <button
@@ -344,7 +347,13 @@ export default function TeamsTab() {
                 return (
                   <div
                     key={team.id}
-                    className="glass-card rounded-3xl p-5 sm:p-6 border border-white/15 hover:border-neon/40 transition-all space-y-4"
+                    onClick={() => navigate(`/app/time/${team.id}`)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') navigate(`/app/time/${team.id}`);
+                    }}
+                    className="glass-card rounded-3xl p-5 sm:p-6 border border-white/15 hover:border-neon/50 cursor-pointer transition-all space-y-4"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-4">
@@ -377,7 +386,10 @@ export default function TeamsTab() {
 
                       <button
                         type="button"
-                        onClick={() => handleDeleteTeam(team.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteTeam(team.id);
+                        }}
                         title={isCaptain ? 'Excluir time' : 'Sair do time'}
                         className="p-2 rounded-xl bg-white/5 hover:bg-red-500/20 text-slate-400 hover:text-red-300 transition-colors"
                       >

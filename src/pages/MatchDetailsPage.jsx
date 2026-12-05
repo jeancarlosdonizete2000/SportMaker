@@ -70,6 +70,10 @@ export default function MatchDetailsPage({
   const [paymentMethod, setPaymentMethod] = useState('pix');
   const [payingShare, setPayingShare] = useState(false);
   const [mvpProfile, setMvpProfile] = useState(null);
+  const [myCaptainTeams, setMyCaptainTeams] = useState([]);
+  const [selectedChallengeTeamId, setSelectedChallengeTeamId] = useState('');
+  const [challengeLoading, setChallengeLoading] = useState(false);
+  const [challengeFeedback, setChallengeFeedback] = useState('');
   const onMatchUpdatedRef = useRef(onMatchUpdated);
   onMatchUpdatedRef.current = onMatchUpdated;
 
@@ -82,7 +86,60 @@ export default function MatchDetailsPage({
         }
       })
       .catch(() => {});
-  }, []);
+
+    ownerService
+      .getMyTeams()
+      .then((data) => {
+        const uid = String(user?._id || user?.id || '');
+        const captained = (data?.teams || []).filter((t) => String(t.captainId) === uid);
+        setMyCaptainTeams(captained);
+        if (captained.length > 0) {
+          setSelectedChallengeTeamId(captained[0].id);
+        }
+      })
+      .catch(() => {});
+  }, [user?._id, user?.id]);
+
+  const handleSendTeamChallenge = async () => {
+    if (!selectedChallengeTeamId || !match?.id) return;
+    setChallengeLoading(true);
+    setChallengeFeedback('');
+    setErrorMsg('');
+    try {
+      const res = await ownerService.challengeMatchTeam(match.id, selectedChallengeTeamId);
+      if (res?.match) {
+        setMatchData(res.match);
+        onMatchUpdatedRef.current?.(res.match);
+      }
+      setChallengeFeedback(res?.message || 'Desafio enviado com sucesso!');
+    } catch (err) {
+      setErrorMsg(err.message || 'Erro ao enviar desafio.');
+    } finally {
+      setChallengeLoading(false);
+    }
+  };
+
+  const handleRespondTeamChallenge = async (action, requestTeamId = null) => {
+    if (!match?.id) return;
+    setChallengeLoading(true);
+    setChallengeFeedback('');
+    setErrorMsg('');
+    try {
+      const res = await ownerService.respondToTeamChallenge(match.id, {
+        action,
+        requestTeamId,
+      });
+      if (res?.match) {
+        setMatchData(res.match);
+        onMatchUpdatedRef.current?.(res.match);
+      }
+      setChallengeFeedback(res?.message || 'Resposta registrada!');
+    } catch (err) {
+      setErrorMsg(err.message || 'Erro ao responder desafio.');
+    } finally {
+      setChallengeLoading(false);
+    }
+  };
 
   const loadMatchDetails = useCallback(async () => {
     if (!matchId || String(matchId).startsWith('book_') || String(matchId).startsWith('my_')) {
@@ -516,10 +573,11 @@ export default function MatchDetailsPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           onClick={() => navigate('/app/minhas-partidas')}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-bold text-slate-200 transition-all"
+          aria-label="Voltar para Minhas Partidas"
+          className="inline-flex items-center justify-center gap-2 p-2.5 sm:px-4 sm:py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-bold text-slate-200 transition-all"
         >
           <ArrowLeft className="w-4 h-4 text-neon" />
-          Voltar para Minhas Partidas
+          <span className="hidden sm:inline">Voltar para Minhas Partidas</span>
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -603,6 +661,166 @@ export default function MatchDetailsPage({
           <h1 className="font-display font-black text-2xl sm:text-4xl text-white">
             {match.title}
           </h1>
+
+          {match.matchMode === 'team_vs_team' && (
+            <div className="mt-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-dark-950 to-neon/10 border border-amber-400/35 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[11px] font-display font-black uppercase tracking-widest text-amber-300">
+                  ⚔️ Confronto Oficial • Time x Time
+                </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                    match.teamChallengeStatus === 'accepted'
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                      : match.teamChallengeStatus === 'challenged'
+                      ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40'
+                      : 'bg-neon/15 text-neon border border-neon/40'
+                  }`}
+                >
+                  {match.teamChallengeStatus === 'accepted'
+                    ? 'Confronto Confirmado'
+                    : match.teamChallengeStatus === 'challenged'
+                    ? 'Aguardando Resposta do Time Desafiado'
+                    : 'Pública • Aberto a Desafios'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 items-center gap-3 text-center">
+                <div className="p-3 rounded-xl bg-dark-950/90 border border-white/10">
+                  <p className="text-[10px] text-slate-400 uppercase font-bold">Time da Casa</p>
+                  <p className="font-display font-black text-base text-white mt-0.5">
+                    {match.homeTeamTag ? `[${match.homeTeamTag}] ` : ''}
+                    {match.homeTeamName || 'Time Mandante'}
+                  </p>
+                </div>
+
+                <div className="font-display font-black text-2xl text-amber-400">VS</div>
+
+                <div className="p-3 rounded-xl bg-dark-950/90 border border-white/10">
+                  <p className="text-[10px] text-slate-400 uppercase font-bold">Adversário</p>
+                  <p className="font-display font-black text-base text-neon mt-0.5">
+                    {match.awayTeamName
+                      ? `${match.awayTeamTag ? `[${match.awayTeamTag}] ` : ''}${match.awayTeamName}`
+                      : match.challengedTeamName
+                      ? `${match.challengedTeamTag ? `[${match.challengedTeamTag}] ` : ''}${match.challengedTeamName} (Desafiado)`
+                      : 'Em Aberto'}
+                  </p>
+                </div>
+              </div>
+
+              {challengeFeedback && (
+                <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-bold">
+                  {challengeFeedback}
+                </div>
+              )}
+
+              {/* Capitão desafiado diretamente: Aceitar ou Recusar */}
+              {match.teamChallengeStatus === 'challenged' &&
+                String(match.challengedCaptainId) === String(user?._id || user?.id) && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+                    <p className="text-xs text-amber-200 font-semibold">
+                      Seu time foi desafiado para esta partida!
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={challengeLoading}
+                        onClick={() => handleRespondTeamChallenge('accept')}
+                        className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-dark-950 text-xs font-display font-extrabold disabled:opacity-50"
+                      >
+                        Aceitar Desafio
+                      </button>
+                      <button
+                        type="button"
+                        disabled={challengeLoading}
+                        onClick={() => handleRespondTeamChallenge('decline')}
+                        className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-red-500/20 text-slate-300 hover:text-red-300 border border-white/10 text-xs font-bold disabled:opacity-50"
+                      >
+                        Recusar
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+              {/* Host: Solicitações de desafio recebidas de outros capitães */}
+              {isHost &&
+                match.teamChallengeStatus !== 'accepted' &&
+                (match.challengeRequests || []).some((r) => r.status === 'pending') && (
+                  <div className="pt-3 border-t border-white/10 space-y-2">
+                    <p className="text-xs font-bold text-amber-300">
+                      Solicitações de Desafio Recebidas:
+                    </p>
+                    {(match.challengeRequests || [])
+                      .filter((r) => r.status === 'pending')
+                      .map((req) => (
+                        <div
+                          key={req.teamId}
+                          className="p-3 rounded-xl bg-dark-950/90 border border-amber-400/30 flex flex-wrap items-center justify-between gap-3"
+                        >
+                          <div>
+                            <p className="text-xs font-bold text-white">
+                              {req.teamTag ? `[${req.teamTag}] ` : ''}
+                              {req.teamName}
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              Capitão: {req.captainName}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={challengeLoading}
+                              onClick={() => handleRespondTeamChallenge('accept', req.teamId)}
+                              className="px-3.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-dark-950 text-xs font-display font-extrabold disabled:opacity-50"
+                            >
+                              Aceitar
+                            </button>
+                            <button
+                              type="button"
+                              disabled={challengeLoading}
+                              onClick={() => handleRespondTeamChallenge('decline', req.teamId)}
+                              className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-red-500/20 text-slate-300 hover:text-red-300 border border-white/10 text-xs font-bold disabled:opacity-50"
+                            >
+                              Recusar
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
+              {/* Outro capitão: Desafiar esta partida pública com seu time */}
+              {!isHost &&
+                match.teamChallengeStatus === 'open' &&
+                myCaptainTeams.filter((t) => String(t.id) !== String(match.homeTeamId)).length >
+                  0 && (
+                  <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+                    <select
+                      value={selectedChallengeTeamId}
+                      onChange={(e) => setSelectedChallengeTeamId(e.target.value)}
+                      className="bg-dark-950 border border-white/15 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-neon"
+                    >
+                      {myCaptainTeams
+                        .filter((t) => String(t.id) !== String(match.homeTeamId))
+                        .map((t) => (
+                          <option key={t.id} value={t.id} className="bg-dark-900 text-white">
+                            {t.emblem?.tag ? `[${t.emblem.tag}] ` : ''}
+                            {t.name}
+                          </option>
+                        ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={challengeLoading}
+                      onClick={handleSendTeamChallenge}
+                      className="px-4 py-2 rounded-xl bg-neon hover:bg-neon-400 text-dark-950 text-xs font-display font-extrabold shadow-neon disabled:opacity-50"
+                    >
+                      {challengeLoading ? 'Enviando...' : '⚔️ Desafiar com meu Time'}
+                    </button>
+                  </div>
+                )}
+            </div>
+          )}
           <p className="text-xs sm:text-sm text-slate-300 flex items-center gap-1.5 mt-1.5">
             <MapPin className="w-4 h-4 text-neon shrink-0" />
             <span>

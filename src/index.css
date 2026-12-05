@@ -334,6 +334,18 @@
       transparent 78%);
 }
 
+.prismatic-single-white-beam {
+  background-image: linear-gradient(125deg,
+      transparent 40%,
+      rgba(255, 255, 255, 0.14) 45%,
+      rgba(255, 255, 255, 0.65) 50%,
+      rgba(255, 255, 255, 0.14) 55%,
+      transparent 60%);
+  background-size: 260% 260%;
+  background-position: var(--holo-bg-x, 50%) var(--holo-bg-y, 50%);
+  mix-blend-mode: screen;
+}
+
 .prismatic-glare-spot {
   background: radial-gradient(circle at var(--holo-x, 50%) var(--holo-y, 50%),
       rgba(255, 255, 255, 0.48) 0%,

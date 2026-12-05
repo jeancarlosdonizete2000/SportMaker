@@ -125,7 +125,6 @@ export default function HomePage({
   const [dbArenas, setDbArenas] = useState(() => ownerService.getCachedPublicArenas());
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [maxRadius, setMaxRadius] = useState(5);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
 
   // Assim que o usuário aceitar os termos (ou se já aceitou e ainda não tem localização), solicita GPS real automaticamente
@@ -327,8 +326,6 @@ export default function HomePage({
         onSearchChange={setSearchQuery}
         selectedCategory={selectedCategory}
         onCategoryChange={setSelectedCategory}
-        maxRadius={maxRadius}
-        onRadiusChange={setMaxRadius}
         selectedSlotForFeatured={selectedSlots[1]}
         onSelectSlotForFeatured={handleLandingSelectSlot}
         onOpenBooking={handleProtectedBooking}

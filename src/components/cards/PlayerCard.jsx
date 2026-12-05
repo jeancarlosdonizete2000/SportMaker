@@ -34,25 +34,14 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
         return { hasGlow: false };
       case 'card-ouro-pro':
       case 'card-totw-black-gold-pro':
-        return {
-          hasGlow: true,
-          holoClass: 'prismatic-variant-gold',
-          beamsClass: 'prismatic-beams-gold',
-          auraGradient: 'from-amber-300/30 via-yellow-400/20 to-amber-500/30',
-        };
       case 'card-icon-pro':
-        return {
-          hasGlow: true,
-          holoClass: 'prismatic-variant-white',
-          beamsClass: 'prismatic-beams-white',
-          auraGradient: 'from-white/30 via-slate-200/20 to-white/30',
-        };
       case 'card-fut-red-pro':
         return {
           hasGlow: true,
-          holoClass: 'prismatic-variant-red-silver',
-          beamsClass: 'prismatic-beams-red-silver',
-          auraGradient: 'from-slate-200/30 via-red-500/25 to-red-600/30',
+          singleBeamOnly: true,
+          holoClass: '',
+          beamsClass: 'prismatic-single-white-beam',
+          auraGradient: '',
         };
       case 'card-future-stars-pro':
       default:
@@ -254,26 +243,12 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
         </div>
       </div>
 
-      {/* RODAPÉ DA CARTINHA: JOGOS, MVPs & AMIGOS */}
-      <div className="relative z-10 pt-1.5 flex items-center justify-around text-center text-[11px]">
-        <div>
-          <span className="text-slate-400 block text-[9px] uppercase font-bold">Jogos</span>
-          <span className="font-display font-black text-sm text-white">
-            {player.matches ?? 0}
-          </span>
-        </div>
-        <div className="h-5 w-[1px] bg-white/15" />
+      {/* RODAPÉ DA CARTINHA: APENAS MVPs */}
+      <div className="relative z-10 pt-1.5 flex items-center justify-center text-center text-[11px]">
         <div>
           <span className="text-slate-400 block text-[9px] uppercase font-bold">MVPs</span>
           <span className={`font-display font-black text-sm ${theme.accentText}`}>
             {player.mvpCount ?? 0} 🏆
-          </span>
-        </div>
-        <div className="h-5 w-[1px] bg-white/15" />
-        <div>
-          <span className="text-slate-400 block text-[9px] uppercase font-bold">Amigos</span>
-          <span className="font-display font-black text-sm text-white">
-            {player.friendsCount ?? 0}
           </span>
         </div>
       </div>
@@ -326,7 +301,7 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
         className="relative"
       >
         {/* Aura Prismática Externa para Cards PRO (ativa apenas ao interagir/segurar) */}
-        {prismaticConfig.hasGlow && (
+        {prismaticConfig.hasGlow && prismaticConfig.auraGradient && (
           <div
             className={`absolute -inset-2.5 rounded-[40px] bg-gradient-to-tr ${prismaticConfig.auraGradient} blur-2xl pointer-events-none transition-opacity duration-300 ${isHolding
                 ? 'opacity-65'
@@ -525,29 +500,43 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
                 className="absolute inset-0 z-20 pointer-events-none"
                 style={prismaticMaskStyle}
               >
-                {/* Camada 1: Refração Prismática Customizada (Color-Dodge suave) */}
-                <div
-                  className={`absolute inset-0 prismatic-holo-layer ${prismaticConfig.holoClass}`}
-                  style={{
-                    opacity: isHolding ? 0.56 : isInteracting ? 0.4 : 0,
-                  }}
-                />
+                {!prismaticConfig.singleBeamOnly && (
+                  /* Camada 1: Refração Prismática Customizada (Color-Dodge suave) */
+                  <div
+                    className={`absolute inset-0 prismatic-holo-layer ${prismaticConfig.holoClass}`}
+                    style={{
+                      opacity: isHolding ? 0.56 : isInteracting ? 0.4 : 0,
+                    }}
+                  />
+                )}
 
-                {/* Camada 2: Micro-feixes Metálicos Diagonais (Foil TCG) */}
+                {/* Camada 2: Feixe de Luz Diagonal (Foil TCG / Feixe Único) */}
                 <div
                   className={`absolute inset-0 prismatic-foil-beams ${prismaticConfig.beamsClass}`}
                   style={{
-                    opacity: isHolding ? 0.48 : isInteracting ? 0.32 : 0,
+                    opacity: prismaticConfig.singleBeamOnly
+                      ? isHolding
+                        ? 0.85
+                        : isInteracting
+                        ? 0.65
+                        : 0
+                      : isHolding
+                      ? 0.48
+                      : isInteracting
+                      ? 0.32
+                      : 0,
                   }}
                 />
 
-                {/* Camada 3: Ponto de Luz Especular Dinâmico seguindo o dedo/mouse */}
-                <div
-                  className="absolute inset-0 prismatic-glare-spot"
-                  style={{
-                    opacity: isHolding ? 0.58 : isInteracting ? 0.42 : 0,
-                  }}
-                />
+                {!prismaticConfig.singleBeamOnly && (
+                  /* Camada 3: Ponto de Luz Especular Dinâmico seguindo o dedo/mouse */
+                  <div
+                    className="absolute inset-0 prismatic-glare-spot"
+                    style={{
+                      opacity: isHolding ? 0.58 : isInteracting ? 0.42 : 0,
+                    }}
+                  />
+                )}
               </div>
             )}
           </motion.div>

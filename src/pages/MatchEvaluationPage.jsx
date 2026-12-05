@@ -320,10 +320,11 @@ export default function MatchEvaluationPage({ myMatches = [], onEvaluationComple
       {/* Top Back */}
       <button
         onClick={() => navigate('/app/minhas-partidas')}
-        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-200 transition-all"
+        aria-label="Voltar para Minhas Partidas"
+        className="inline-flex items-center justify-center gap-2 p-2.5 sm:px-4 sm:py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-200 transition-all"
       >
         <ArrowLeft className="w-4 h-4 text-neon" />
-        Voltar para Minhas Partidas
+        <span className="hidden sm:inline">Voltar para Minhas Partidas</span>
       </button>
 
       {/* Header */}

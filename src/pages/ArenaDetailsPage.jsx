@@ -17,9 +17,12 @@ import {
   Globe,
   Users,
   Lock,
+  Swords,
+  Shield,
 } from 'lucide-react';
 import { ARENAS_DATA } from '../data/mockData';
 import { ownerService } from '../services/ownerService';
+import { useAuth } from '../context/AuthContext';
 
 function getTodayIsoDate() {
   const now = new Date();
@@ -156,6 +159,7 @@ export default function ArenaDetailsPage({
     activeList[0] ||
     ARENAS_DATA[0];
 
+  const { user } = useAuth();
   const [selectedCourtId, setSelectedCourtId] = useState(
     arena.courts?.[0]?.id || 'c1'
   );
@@ -164,6 +168,32 @@ export default function ArenaDetailsPage({
   const [maxPlayers, setMaxPlayers] = useState(14);
   const [activePhoto, setActivePhoto] = useState(arena.image || arena.gallery?.[0]);
   const [liveBookedSlots, setLiveBookedSlots] = useState(null);
+
+  // Opção Time x Time (exclusiva para capitães de time)
+  const [captainTeams, setCaptainTeams] = useState([]);
+  const [publicTeams, setPublicTeams] = useState([]);
+  const [matchMode, setMatchMode] = useState('racha'); // 'racha' | 'team_vs_team'
+  const [homeTeamId, setHomeTeamId] = useState('');
+  const [challengeType, setChallengeType] = useState('open'); // 'open' | 'direct'
+  const [challengedTeamId, setChallengedTeamId] = useState('');
+
+  useEffect(() => {
+    const uid = String(user?._id || user?.id || '');
+    if (!uid) return;
+    Promise.all([
+      ownerService.getMyTeams().catch(() => ({ teams: [] })),
+      ownerService.getPublicTeams().catch(() => []),
+    ]).then(([myData, pubList]) => {
+      const mine = (Array.isArray(myData?.teams) ? myData.teams : []).filter(
+        (t) => String(t.captainId) === uid
+      );
+      setCaptainTeams(mine);
+      setPublicTeams(Array.isArray(pubList) ? pubList : []);
+      if (mine.length > 0) {
+        setHomeTeamId((prev) => prev || mine[0].id);
+      }
+    });
+  }, [user?._id, user?.id]);
 
   useEffect(() => {
     setActivePhoto(arena.image || arena.gallery?.[0]);
@@ -264,10 +294,11 @@ export default function ArenaDetailsPage({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <button
           onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-bold text-slate-200 transition-all"
+          aria-label="Voltar para Arenas"
+          className="inline-flex items-center justify-center gap-2 p-2.5 sm:px-4 sm:py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-bold text-slate-200 transition-all"
         >
           <ArrowLeft className="w-4 h-4 text-neon" />
-          Voltar para Arenas
+          <span className="hidden sm:inline">Voltar para Arenas</span>
         </button>
 
         <button
@@ -801,6 +832,123 @@ export default function ArenaDetailsPage({
           </div>
         </div>
 
+        {/* Opção Time x Time (somente se o usuário for capitão de algum time) */}
+        {captainTeams.length > 0 && (
+          <div className="pt-4 border-t border-white/10 space-y-3">
+            <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+              <Swords className="w-4 h-4 text-neon" />
+              Formato da Partida (Capitão de Time)
+            </label>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setMatchMode('racha')}
+                className={`py-2.5 px-3 rounded-xl text-xs font-display font-extrabold border flex items-center justify-center gap-1.5 transition-all ${
+                  matchMode === 'racha'
+                    ? 'bg-neon text-dark-950 border-neon shadow-neon'
+                    : 'bg-dark-950/80 text-slate-300 border-white/10 hover:border-white/30'
+                }`}
+              >
+                <Users className="w-4 h-4" />
+                Amistosa / Racha
+              </button>
+              <button
+                type="button"
+                onClick={() => setMatchMode('team_vs_team')}
+                className={`py-2.5 px-3 rounded-xl text-xs font-display font-extrabold border flex items-center justify-center gap-1.5 transition-all ${
+                  matchMode === 'team_vs_team'
+                    ? 'bg-neon text-dark-950 border-neon shadow-neon'
+                    : 'bg-dark-950/80 text-slate-300 border-white/10 hover:border-white/30'
+                }`}
+              >
+                <Swords className="w-4 h-4" />
+                Time x Time
+              </button>
+            </div>
+
+            {matchMode === 'team_vs_team' && (
+              <div className="p-4 rounded-2xl bg-dark-950/80 border border-white/10 space-y-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-400 mb-1">
+                    Seu Time
+                  </label>
+                  <select
+                    value={homeTeamId}
+                    onChange={(e) => setHomeTeamId(e.target.value)}
+                    className="w-full bg-dark-900 border border-white/15 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-neon"
+                  >
+                    {captainTeams.map((t) => (
+                      <option key={t.id} value={t.id} className="bg-dark-900 text-white">
+                        {t.emblem?.tag ? `[${t.emblem.tag}] ` : ''}
+                        {t.name} ({t.sport})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setChallengeType('open')}
+                    className={`py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all ${
+                      challengeType === 'open'
+                        ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
+                        : 'bg-white/5 border-white/10 text-slate-400'
+                    }`}
+                  >
+                    <Globe className="w-3.5 h-3.5" />
+                    Pública (Lobby de Times)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChallengeType('direct')}
+                    className={`py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all ${
+                      challengeType === 'direct'
+                        ? 'bg-amber-400/20 border-amber-400/50 text-amber-300'
+                        : 'bg-white/5 border-white/10 text-slate-400'
+                    }`}
+                  >
+                    <Shield className="w-3.5 h-3.5" />
+                    Convidar Outro Time
+                  </button>
+                </div>
+
+                {challengeType === 'direct' && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-400 mb-1">
+                      Escolha o Time Adversário
+                    </label>
+                    {publicTeams.filter((t) => String(t.id) !== String(homeTeamId)).length === 0 ? (
+                      <p className="text-[11px] text-amber-300 bg-amber-400/10 border border-amber-400/25 rounded-xl p-2.5">
+                        Nenhum outro time cadastrado ainda. Deixe como Pública para adicionar ao Lobby de Times!
+                      </p>
+                    ) : (
+                      <select
+                        value={challengedTeamId}
+                        onChange={(e) => setChallengedTeamId(e.target.value)}
+                        className="w-full bg-dark-900 border border-amber-400/35 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-neon"
+                      >
+                        <option value="" className="bg-dark-900 text-slate-400">
+                          Selecione o time para convidar...
+                        </option>
+                        {publicTeams
+                          .filter((t) => String(t.id) !== String(homeTeamId))
+                          .map((t) => (
+                            <option key={t.id} value={t.id} className="bg-dark-900 text-white">
+                              {t.emblem?.tag ? `[${t.emblem.tag}] ` : ''}
+                              {t.name} • Cap. {t.captainName}
+                            </option>
+                          ))}
+                      </select>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Step 5: Summary & Final CTA */}
         <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -842,7 +990,16 @@ export default function ArenaDetailsPage({
                 selectedDateIso,
                 selectedSlotTime: chosenSlot,
                 matchVisibility,
-                isPublicLobby: matchVisibility === 'public',
+                isPublicLobby:
+                  matchMode === 'team_vs_team'
+                    ? challengeType === 'open'
+                    : matchVisibility === 'public',
+                matchMode: matchMode === 'team_vs_team' && homeTeamId ? 'team_vs_team' : 'racha',
+                homeTeamId: matchMode === 'team_vs_team' ? homeTeamId : '',
+                challengedTeamId:
+                  matchMode === 'team_vs_team' && challengeType === 'direct'
+                    ? challengedTeamId
+                    : '',
                 maxPlayers,
                 totalSlots: maxPlayers,
               });

@@ -143,7 +143,7 @@ export default function ArenasHomeTab({
     SORT_OPTIONS.find((opt) => opt.id === sortBy)?.label || 'Mais próximas';
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 md:space-y-8">
       {/* Top Welcome & Search Filter Bar (Desktop only — no mobile fica na lupa do header) */}
       <div className="hidden md:flex glass-card rounded-3xl p-6 border border-white/15 flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-2">
@@ -209,8 +209,11 @@ export default function ArenasHomeTab({
       </div>
 
       {/* Category Filter Pills & Radius Filter */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1">
+      <div className="!mt-0 md:!mt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative min-w-0 flex-1">
+          <div className="pointer-events-none absolute left-0 top-0 bottom-1 w-5 bg-gradient-to-r from-dark-950/90 to-transparent z-20" />
+          <div className="pointer-events-none absolute right-0 top-0 bottom-1 w-5 bg-gradient-to-l from-dark-950/90 to-transparent z-20" />
+          <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 px-4">
           {SPORTS_CATEGORIES.map((cat) => {
             const active = selectedCategory === cat.id;
             const realCount =
@@ -225,8 +228,8 @@ export default function ArenasHomeTab({
                 onClick={() => onCategoryChange(cat.id)}
                 className={`relative shrink-0 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-colors flex items-center gap-2 ${
                   active
-                    ? 'text-dark-950 border-transparent'
-                    : 'bg-dark-900/90 text-slate-300 border-white/10 hover:border-white/25'
+                    ? 'z-10 text-dark-950 border-transparent'
+                    : 'z-0 bg-dark-900/90 text-slate-300 border-white/10 hover:border-white/25'
                 }`}
               >
                 {active && (
@@ -247,6 +250,7 @@ export default function ArenasHomeTab({
               </motion.button>
             );
           })}
+          </div>
         </div>
       </div>
 

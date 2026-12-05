@@ -3,17 +3,91 @@ import crypto from 'crypto';
 import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import nodemailer from 'nodemailer';
 import { hashPassword, verifyPassword, signJwtToken, verifyJwtToken } from './security.js';
 
 const app = express();
+app.set('trust proxy', 1);
+
+// Cabeçalhos HTTP de segurança (XSS, Clickjacking, MIME sniffing, etc.)
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+
+// Whitelist explícita de origens permitidas para CORS com credenciais
+const ALLOWED_ORIGINS = new Set(
+  [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:4173',
+    'http://127.0.0.1:4173',
+    process.env.FRONTEND_URL,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+    ...(process.env.ALLOWED_ORIGINS || '').split(','),
+  ]
+    .map((o) => String(o || '').trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+);
+
 app.use(
   cors({
-    origin: true,
+    origin(origin, callback) {
+      // Permite requisições server-to-server ou same-origin sem header Origin
+      if (!origin) return callback(null, true);
+      const normalized = origin.replace(/\/+$/, '');
+      if (ALLOWED_ORIGINS.has(normalized)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Origem não autorizada pelo CORS.'));
+    },
     credentials: true,
   })
 );
-app.use(express.json({ limit: '25mb' }));
+
+// Limite de payload JSON reduzido (proteção contra DoS de memória)
+app.use(express.json({ limit: '5mb' }));
+
+// Rate limiting global na API e mais restrito nas rotas de autenticação
+const globalApiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Muitas requisições. Aguarde alguns instantes e tente novamente.' },
+});
+
+const authRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Muitas tentativas de autenticação. Aguarde 15 minutos.' },
+});
+
+app.use('/api/', globalApiLimiter);
+app.use('/api/auth/login', authRateLimiter);
+app.use('/api/auth/register', authRateLimiter);
+app.use('/api/auth/google', authRateLimiter);
+
+// Validador estrito de imagens/avatares (bloqueia SVG, HTML, JS e arquivos gigantes)
+const SAFE_DATA_IMAGE_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+const SAFE_HTTPS_URL_REGEX = /^https:\/\/[^\s"'<>]+$/i;
+function sanitizeImageInput(value, maxChars = 900_000) {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (trimmed.length > maxChars) {
+    throw new Error('Imagem muito grande. Envie um arquivo menor (máx. 600 KB).');
+  }
+  if (SAFE_DATA_IMAGE_REGEX.test(trimmed) || SAFE_HTTPS_URL_REGEX.test(trimmed)) {
+    return trimmed;
+  }
+  throw new Error('Formato de imagem inválido. Use apenas PNG, JPG ou WebP.');
+}
 
 const AUTH_COOKIE_NAME = 'sportmaker_auth';
 
@@ -55,11 +129,7 @@ function parseCookiesFromHeader(cookieHeader = '') {
 // Garante conexão com o MongoDB em ambientes Serverless (Vercel) e força o banco oficial `sport_maker_db`
 const MONGODB_DB_NAME = (process.env.MONGODB_DB_NAME || 'sport_maker_db').trim();
 const PORT = process.env.PORT || 5000;
-const EXPECTED_API_KEY = (
-  process.env.MONGODB_API_KEY ||
-  process.env.VITE_MONGODB_API_KEY ||
-  ''
-).trim();
+const EXPECTED_API_KEY = (process.env.MONGODB_API_KEY || '').trim();
 
 const rawMongoUri = (process.env.MONGODB_URI || '')
   .trim()
@@ -193,6 +263,40 @@ const MatchSchema = new mongoose.Schema(
     extras: { type: [String], default: [] },
     isPublicLobby: { type: Boolean, default: true },
     splitWithFriends: { type: Boolean, default: false },
+    matchMode: { type: String, enum: ['racha', 'team_vs_team'], default: 'racha' },
+    homeTeamId: { type: String, default: '' },
+    homeTeamName: { type: String, default: '' },
+    homeTeamTag: { type: String, default: '' },
+    awayTeamId: { type: String, default: '' },
+    awayTeamName: { type: String, default: '' },
+    awayTeamTag: { type: String, default: '' },
+    challengedTeamId: { type: String, default: '' },
+    challengedTeamName: { type: String, default: '' },
+    challengedTeamTag: { type: String, default: '' },
+    challengedCaptainId: { type: String, default: '' },
+    teamChallengeStatus: {
+      type: String,
+      enum: ['none', 'open', 'challenged', 'accepted'],
+      default: 'none',
+    },
+    challengeRequests: {
+      type: [
+        {
+          teamId: { type: String },
+          teamName: { type: String },
+          teamTag: { type: String, default: '' },
+          captainId: { type: String },
+          captainName: { type: String },
+          status: {
+            type: String,
+            enum: ['pending', 'accepted', 'declined'],
+            default: 'pending',
+          },
+          createdAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
     status: { type: String, default: 'Confirmada' },
     invitedUserIds: { type: [String], default: [] },
     participants: {
@@ -682,7 +786,7 @@ app.post('/api/auth/register', async (req, res) => {
       cnpj: role === 'owner' ? cnpj : null,
       favoriteSport: role === 'player' ? favoriteSport || 'society' : null,
       ovr: 0,
-      avatar: avatar || '',
+      avatar: sanitizeImageInput(avatar || ''),
     });
 
     const token = signJwtToken({
@@ -928,7 +1032,7 @@ app.put('/api/auth/profile', async (req, res) => {
       }
       updates.email = normalizedEmail;
     }
-    if (typeof avatar === 'string') updates.avatar = avatar.trim();
+    if (typeof avatar === 'string') updates.avatar = sanitizeImageInput(avatar);
     if (typeof avatarScale === 'number' && !Number.isNaN(avatarScale)) {
       updates.avatarScale = Math.max(60, Math.min(150, Math.round(avatarScale)));
     }
@@ -2450,6 +2554,19 @@ function formatMatchForClient(doc, currentUserId) {
     neededPositions: m.neededPositions || [],
     extras: m.extras || [],
     isPublicLobby: Boolean(m.isPublicLobby),
+    matchMode: m.matchMode || 'racha',
+    homeTeamId: m.homeTeamId || '',
+    homeTeamName: m.homeTeamName || '',
+    homeTeamTag: m.homeTeamTag || '',
+    awayTeamId: m.awayTeamId || '',
+    awayTeamName: m.awayTeamName || '',
+    awayTeamTag: m.awayTeamTag || '',
+    challengedTeamId: m.challengedTeamId || '',
+    challengedTeamName: m.challengedTeamName || '',
+    challengedTeamTag: m.challengedTeamTag || '',
+    challengedCaptainId: m.challengedCaptainId || '',
+    teamChallengeStatus: m.teamChallengeStatus || 'none',
+    challengeRequests: Array.isArray(m.challengeRequests) ? m.challengeRequests : [],
     splitWithFriends: Boolean(
       m.splitWithFriends ||
         (Array.isArray(m.extras) &&
@@ -2622,6 +2739,23 @@ app.post('/api/matches', async (req, res) => {
       hmMatch ? `${String(hmMatch[1]).padStart(2, '0')}:${hmMatch[2]}` : '20:00'
     }`;
 
+    const matchMode = payload.matchMode === 'team_vs_team' ? 'team_vs_team' : 'racha';
+    let homeTeamDoc = null;
+    let challengedTeamDoc = null;
+    if (matchMode === 'team_vs_team' && payload.homeTeamId) {
+      homeTeamDoc = await Team.findById(payload.homeTeamId).catch(() => null);
+    }
+    if (matchMode === 'team_vs_team' && payload.challengedTeamId) {
+      challengedTeamDoc = await Team.findById(payload.challengedTeamId).catch(() => null);
+    }
+
+    const teamChallengeStatus =
+      matchMode === 'team_vs_team'
+        ? challengedTeamDoc
+          ? 'challenged'
+          : 'open'
+        : 'none';
+
     const newMatch = await Match.create({
       hostId: String(user._id),
       hostName: user.nickname ? `${user.name} "${user.nickname}"` : user.name,
@@ -2629,7 +2763,7 @@ app.post('/api/matches', async (req, res) => {
       hostRating: user.ovr || 88,
       isProHost: isPro,
       freeBallIncluded: isPro,
-      title: payload.title || 'Partida Oficial',
+      title: payload.title || (homeTeamDoc ? `${homeTeamDoc.name} • Desafio Oficial` : 'Partida Oficial'),
       bookingId: payload.bookingId || '',
       arenaId: payload.arenaId || '',
       arena: payload.arena || 'Arena Esportiva',
@@ -2641,8 +2775,17 @@ app.post('/api/matches', async (req, res) => {
       pricePerPlayer: Number(payload.pricePerPlayer) || 20,
       neededPositions: Array.isArray(payload.neededPositions) ? payload.neededPositions : [],
       extras: Array.isArray(payload.extras) ? payload.extras : [],
-      isPublicLobby: payload.isPublicLobby !== false,
+      isPublicLobby: matchMode === 'team_vs_team' ? (teamChallengeStatus === 'open' || payload.isPublicLobby !== false) : payload.isPublicLobby !== false,
       splitWithFriends: Boolean(payload.splitWithFriends),
+      matchMode,
+      homeTeamId: homeTeamDoc ? String(homeTeamDoc._id) : '',
+      homeTeamName: homeTeamDoc ? homeTeamDoc.name : '',
+      homeTeamTag: homeTeamDoc?.emblem?.tag || '',
+      challengedTeamId: challengedTeamDoc ? String(challengedTeamDoc._id) : '',
+      challengedTeamName: challengedTeamDoc ? challengedTeamDoc.name : '',
+      challengedTeamTag: challengedTeamDoc?.emblem?.tag || '',
+      challengedCaptainId: challengedTeamDoc ? String(challengedTeamDoc.captainId) : '',
+      teamChallengeStatus,
       status: payload.status || 'Confirmada',
       participants: [
         {
@@ -2660,6 +2803,21 @@ app.post('/api/matches', async (req, res) => {
       ],
     });
 
+    // Notifica o capitão do time desafiado diretamente
+    if (challengedTeamDoc && String(challengedTeamDoc.captainId) !== String(user._id)) {
+      await Notification.create({
+        userId: String(challengedTeamDoc.captainId),
+        type: 'match_invite',
+        title: `⚔️ Desafio Time x Time: ${homeTeamDoc?.name || user.name} desafiou ${challengedTeamDoc.name}!`,
+        message: `${user.name} desafiou seu time "${challengedTeamDoc.name}" para uma partida em ${newMatch.arena} (${cleanStorageMatchTime}). Abra a partida para aceitar ou recusar o desafio!`,
+        matchId: String(newMatch._id),
+        teamId: String(challengedTeamDoc._id),
+        arenaName: newMatch.arena,
+        matchTitle: newMatch.title,
+        read: false,
+      }).catch(() => {});
+    }
+
     await User.findByIdAndUpdate(user._id, { $inc: { matchesCount: 1 } });
 
     return res.status(201).json({
@@ -2667,6 +2825,192 @@ app.post('/api/matches', async (req, res) => {
     });
   } catch (err) {
     return res.status(500).json({ message: err.message || 'Erro ao criar partida.' });
+  }
+});
+
+// POST /api/matches/:id/challenge - Outro capitão solicita desafio para uma partida Time x Time pública
+app.post('/api/matches/:id/challenge', async (req, res) => {
+  try {
+    const decoded = getAuthenticatedUserFromReq(req);
+    if (!decoded || !decoded.sub) {
+      return res.status(401).json({ message: 'Não autorizado.' });
+    }
+    const userId = String(decoded.sub);
+    const { teamId } = req.body || {};
+
+    const match = await Match.findById(req.params.id);
+    if (!match) return res.status(404).json({ message: 'Partida não encontrada.' });
+    if (match.matchMode !== 'team_vs_team') {
+      return res.status(400).json({ message: 'Esta partida não é do tipo Time x Time.' });
+    }
+    if (match.teamChallengeStatus === 'accepted') {
+      return res.status(400).json({ message: 'Esta partida já possui um time adversário confirmado.' });
+    }
+
+    const team = await Team.findById(teamId);
+    if (!team) return res.status(404).json({ message: 'Time não encontrado.' });
+    if (String(team.captainId) !== userId) {
+      return res.status(403).json({ message: 'Apenas o capitão do time pode enviar desafios.' });
+    }
+    if (String(team._id) === String(match.homeTeamId)) {
+      return res.status(400).json({ message: 'Você não pode desafiar o próprio time.' });
+    }
+
+    const alreadyRequested = (match.challengeRequests || []).some(
+      (r) => String(r.teamId) === String(team._id) && r.status === 'pending'
+    );
+    if (alreadyRequested) {
+      return res.status(400).json({ message: 'Seu time já enviou uma solicitação de desafio para esta partida.' });
+    }
+
+    match.challengeRequests.push({
+      teamId: String(team._id),
+      teamName: team.name,
+      teamTag: team.emblem?.tag || '',
+      captainId: userId,
+      captainName: team.captainName || 'Capitão',
+      status: 'pending',
+    });
+    match.markModified('challengeRequests');
+    await match.save();
+
+    await Notification.create({
+      userId: String(match.hostId),
+      type: 'match_invite',
+      title: `⚔️ Novo desafio recebido: ${team.name}!`,
+      message: `O capitão ${team.captainName} desafiou seu time (${match.homeTeamName}) para a partida "${match.title}" em ${match.arena}. Aceite ou recuse na página da partida!`,
+      matchId: String(match._id),
+      teamId: String(team._id),
+      arenaName: match.arena,
+      matchTitle: match.title,
+      read: false,
+    }).catch(() => {});
+
+    return res.json({
+      match: formatMatchForClient(match, userId),
+      message: `Desafio enviado com o time "${team.name}"! Aguarde a resposta do capitão adversário.`,
+    });
+  } catch (err) {
+    return res.status(500).json({ message: err.message || 'Erro ao enviar desafio.' });
+  }
+});
+
+// POST /api/matches/:id/challenge/respond - Aceita ou recusa um desafio Time x Time (direto ou público)
+app.post('/api/matches/:id/challenge/respond', async (req, res) => {
+  try {
+    const decoded = getAuthenticatedUserFromReq(req);
+    if (!decoded || !decoded.sub) {
+      return res.status(401).json({ message: 'Não autorizado.' });
+    }
+    const userId = String(decoded.sub);
+    const { action, requestTeamId } = req.body || {}; // action: 'accept' | 'decline'
+
+    const match = await Match.findById(req.params.id);
+    if (!match) return res.status(404).json({ message: 'Partida não encontrada.' });
+
+    // Caso 1: Capitão desafiado diretamente respondendo ao desafio
+    if (!requestTeamId && String(match.challengedCaptainId) === userId) {
+      if (action === 'accept') {
+        match.awayTeamId = match.challengedTeamId;
+        match.awayTeamName = match.challengedTeamName;
+        match.awayTeamTag = match.challengedTeamTag;
+        match.teamChallengeStatus = 'accepted';
+        await match.save();
+
+        await Notification.create({
+          userId: String(match.hostId),
+          type: 'match_invite',
+          title: `🔥 Desafio Aceito: ${match.homeTeamName} x ${match.awayTeamName}!`,
+          message: `O time ${match.awayTeamName} aceitou seu desafio para a partida em ${match.arena} (${match.time})!`,
+          matchId: String(match._id),
+          arenaName: match.arena,
+          matchTitle: match.title,
+          read: false,
+        }).catch(() => {});
+
+        return res.json({
+          match: formatMatchForClient(match, userId),
+          message: `Desafio aceito! Confronto confirmado: ${match.homeTeamName} x ${match.awayTeamName}!`,
+        });
+      } else {
+        const declinedName = match.challengedTeamName;
+        match.challengedTeamId = '';
+        match.challengedTeamName = '';
+        match.challengedTeamTag = '';
+        match.challengedCaptainId = '';
+        match.teamChallengeStatus = 'open';
+        await match.save();
+
+        await Notification.create({
+          userId: String(match.hostId),
+          type: 'match_invite',
+          title: `Desafio recusado por ${declinedName}`,
+          message: `${declinedName} recusou o desafio. Sua partida agora está aberta para receber desafios de outros times!`,
+          matchId: String(match._id),
+          arenaName: match.arena,
+          matchTitle: match.title,
+          read: false,
+        }).catch(() => {});
+
+        return res.json({
+          match: formatMatchForClient(match, userId),
+          message: 'Desafio recusado.',
+        });
+      }
+    }
+
+    // Caso 2: Capitão host respondendo a uma solicitação de desafio público
+    if (String(match.hostId) !== userId) {
+      return res.status(403).json({ message: 'Você não tem permissão para responder este desafio.' });
+    }
+
+    const reqIdx = (match.challengeRequests || []).findIndex(
+      (r) => String(r.teamId) === String(requestTeamId) && r.status === 'pending'
+    );
+    if (reqIdx < 0) {
+      return res.status(404).json({ message: 'Solicitação de desafio não encontrada.' });
+    }
+
+    const targetReq = match.challengeRequests[reqIdx];
+    if (action === 'accept') {
+      match.challengeRequests.forEach((r, idx) => {
+        if (idx === reqIdx) r.status = 'accepted';
+        else if (r.status === 'pending') r.status = 'declined';
+      });
+      match.awayTeamId = targetReq.teamId;
+      match.awayTeamName = targetReq.teamName;
+      match.awayTeamTag = targetReq.teamTag || '';
+      match.teamChallengeStatus = 'accepted';
+      match.markModified('challengeRequests');
+      await match.save();
+
+      await Notification.create({
+        userId: String(targetReq.captainId),
+        type: 'match_invite',
+        title: `🔥 Desafio Aceito: ${match.homeTeamName} x ${targetReq.teamName}!`,
+        message: `O capitão de ${match.homeTeamName} aceitou seu desafio! A partida será em ${match.arena} (${match.time}).`,
+        matchId: String(match._id),
+        arenaName: match.arena,
+        matchTitle: match.title,
+        read: false,
+      }).catch(() => {});
+
+      return res.json({
+        match: formatMatchForClient(match, userId),
+        message: `Desafio aceito! Confronto confirmado: ${match.homeTeamName} x ${targetReq.teamName}!`,
+      });
+    } else {
+      match.challengeRequests[reqIdx].status = 'declined';
+      match.markModified('challengeRequests');
+      await match.save();
+
+      return res.json({
+        match: formatMatchForClient(match, userId),
+        message: `Desafio de ${targetReq.teamName} recusado.`,
+      });
+    }
+  } catch (err) {
+    return res.status(500).json({ message: err.message || 'Erro ao responder desafio.' });
   }
 });
 
@@ -4023,6 +4367,178 @@ app.post('/api/teams/:id/respond', async (req, res) => {
     });
   } catch (err) {
     return res.status(500).json({ message: err.message || 'Erro ao responder convocação.' });
+  }
+});
+
+// GET /api/teams/public - Lista times cadastrados para desafiar em partidas Time x Time
+app.get('/api/teams/public', async (req, res) => {
+  try {
+    const teams = await Team.find({}).sort({ createdAt: -1 }).limit(100);
+    return res.json({ teams: teams.map(formatTeamForClient) });
+  } catch (err) {
+    return res.status(500).json({ message: err.message || 'Erro ao buscar times.' });
+  }
+});
+
+// GET /api/teams/:id - Detalhes completos de um time (jogadores e partidas disputadas)
+app.get('/api/teams/:id', async (req, res) => {
+  try {
+    const team = await Team.findById(req.params.id);
+    if (!team) {
+      return res.status(404).json({ message: 'Time não encontrado.' });
+    }
+    const formatted = formatTeamForClient(team);
+    const acceptedIds = (formatted.members || [])
+      .filter((m) => m.status === 'accepted' || m.isCaptain)
+      .map((m) => String(m.userId));
+
+    const recentMatches = await Match.find({
+      status: { $ne: 'cancelada' },
+      $or: [
+        { creatorId: { $in: acceptedIds } },
+        { 'participants.userId': { $in: acceptedIds } },
+      ],
+    })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
+
+    const matchesPlayed = recentMatches.map((m) => ({
+      id: String(m._id),
+      title: m.title || m.arenaName || 'Partida Sport Maker',
+      arenaName: m.arenaName || 'Arena',
+      sport: m.sport || formatted.sport,
+      date: m.date || '',
+      time: m.time || '',
+      status: m.status || 'confirmada',
+      participantsCount: Array.isArray(m.participants) ? m.participants.length : 0,
+    }));
+
+    return res.json({ team: formatted, matchesPlayed });
+  } catch (err) {
+    return res.status(500).json({ message: err.message || 'Erro ao carregar detalhes do time.' });
+  }
+});
+
+// PUT /api/teams/:id - Capitão edita informações do time (nome, esporte, escudo/tag)
+app.put('/api/teams/:id', async (req, res) => {
+  try {
+    const decoded = getAuthenticatedUserFromReq(req);
+    if (!decoded || !decoded.sub) {
+      return res.status(401).json({ message: 'Não autorizado.' });
+    }
+    const userId = String(decoded.sub);
+    const team = await Team.findById(req.params.id);
+    if (!team) {
+      return res.status(404).json({ message: 'Time não encontrado.' });
+    }
+    if (String(team.captainId) !== userId) {
+      return res.status(403).json({ message: 'Apenas o criador do time pode editá-lo.' });
+    }
+
+    const { name, sport, emblem } = req.body || {};
+    if (name && String(name).trim()) {
+      team.name = String(name).trim();
+    }
+    if (sport && String(sport).trim()) {
+      team.sport = String(sport).trim();
+    }
+    if (emblem && typeof emblem === 'object') {
+      const nextTag = emblem.tag
+        ? String(emblem.tag).trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4)
+        : team.emblem?.tag || team.name.slice(0, 3).toUpperCase();
+      team.emblem = {
+        tag: nextTag || team.name.slice(0, 3).toUpperCase(),
+        colorId: emblem.colorId || team.emblem?.colorId || 'neon',
+        shapeId: emblem.shapeId || team.emblem?.shapeId || 'shield',
+        iconId: emblem.iconId || team.emblem?.iconId || 'shield',
+      };
+      team.markModified('emblem');
+
+      // Sincroniza a nova TAG no perfil de todos os membros aceitos
+      const acceptedIds = (team.members || [])
+        .filter((m) => m.status === 'accepted' || m.isCaptain)
+        .map((m) => String(m.userId));
+      if (acceptedIds.length > 0 && team.emblem.tag) {
+        await User.updateMany(
+          { _id: { $in: acceptedIds } },
+          { $set: { teamTag: team.emblem.tag } }
+        ).catch(() => {});
+      }
+    }
+
+    await team.save();
+    return res.json({
+      team: formatTeamForClient(team),
+      message: 'Informações do time atualizadas com sucesso!',
+    });
+  } catch (err) {
+    return res.status(500).json({ message: err.message || 'Erro ao editar time.' });
+  }
+});
+
+// POST /api/teams/:id/invite - Capitão convida novos jogadores para o time
+app.post('/api/teams/:id/invite', async (req, res) => {
+  try {
+    const decoded = getAuthenticatedUserFromReq(req);
+    if (!decoded || !decoded.sub) {
+      return res.status(401).json({ message: 'Não autorizado.' });
+    }
+    const userId = String(decoded.sub);
+    const team = await Team.findById(req.params.id);
+    if (!team) {
+      return res.status(404).json({ message: 'Time não encontrado.' });
+    }
+    if (String(team.captainId) !== userId) {
+      return res.status(403).json({ message: 'Apenas o criador do time pode convidar jogadores.' });
+    }
+
+    const { invitedMembers = [] } = req.body || {};
+    const summonedIds = [];
+    for (const m of invitedMembers) {
+      const uid = String(m.userId || m.id || '');
+      if (!uid || uid === userId) continue;
+      if (team.members.some((x) => String(x.userId) === uid)) continue;
+      team.members.push({
+        userId: uid,
+        name: m.name || 'Atleta',
+        nickname: m.nickname || '',
+        avatar: m.avatar || '',
+        ovr: m.ovr ?? 0,
+        sport: m.sport || 'Atleta',
+        isCaptain: false,
+        status: 'pending',
+      });
+      summonedIds.push(uid);
+    }
+
+    if (summonedIds.length > 0) {
+      team.markModified('members');
+      await team.save();
+
+      const notifs = summonedIds.map((uid) => ({
+        userId: uid,
+        type: 'team_invite',
+        title: `Convocação para o time "${team.name}" 🛡️`,
+        message: `${team.captainName || 'O capitão'} convocou você para integrar o time "${team.name}" (${team.sport}). Aceite ou recuse a convocação!`,
+        teamId: String(team._id),
+        arenaName: team.sport,
+        matchTitle: team.name,
+        read: false,
+      }));
+      await Notification.insertMany(notifs).catch(() => {});
+    }
+
+    return res.json({
+      team: formatTeamForClient(team),
+      invitedCount: summonedIds.length,
+      message:
+        summonedIds.length > 0
+          ? `${summonedIds.length} convocação(ões) enviada(s) com sucesso!`
+          : 'Nenhum novo jogador selecionado.',
+    });
+  } catch (err) {
+    return res.status(500).json({ message: err.message || 'Erro ao convidar jogadores.' });
   }
 });
 

@@ -13,7 +13,6 @@ import {
   FileText,
   Trophy,
   AlertCircle,
-  Database,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -234,10 +233,11 @@ export default function LoginPage({
       <div className="max-w-6xl w-full mx-auto relative z-10 flex items-center justify-between">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-semibold text-slate-200 transition-all"
+          aria-label="Voltar para o Início"
+          className="inline-flex items-center justify-center gap-2 p-2.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-semibold text-slate-200 transition-all"
         >
           <ArrowLeft className="w-4 h-4 text-neon" />
-          Voltar para o Início
+          <span className="hidden sm:inline">Voltar para o Início</span>
         </button>
 
         <div className="flex items-center gap-2">
@@ -254,11 +254,6 @@ export default function LoginPage({
       <div className="max-w-5xl w-full mx-auto my-8 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         {/* Left Pitch Column com animação Motion ao alternar Atleta / Proprietário */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neon/10 border border-neon/30 text-neon text-xs font-bold">
-            <Database className="w-3.5 h-3.5" />
-            <span>MongoDB Auth Ready • JWT Session</span>
-          </div>
-
           <AnimatePresence mode="wait">
             <motion.div
               key={role}
@@ -266,7 +261,6 @@ export default function LoginPage({
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: role === 'owner' ? -20 : 20 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="space-y-6"
             >
               <h1 className="font-display font-black text-3xl sm:text-4xl text-white leading-tight">
                 {role === 'player' ? (
@@ -282,44 +276,46 @@ export default function LoginPage({
                 )}
               </h1>
 
-              <p className="text-slate-300 text-sm leading-relaxed">
-                {role === 'player'
-                  ? 'A criação de partidas abertas, reserva de horários vagos e votação de MVP são exclusivas para atletas autenticados na plataforma.'
-                  : 'Acesse o painel B2B para cadastrar quadras, configurar preços dinâmicos e vender kits de churrasco, bebidas e locação de materiais no checkout.'}
-              </p>
+              <div className="hidden lg:block space-y-6 pt-4">
+                <p className="text-slate-300 text-sm leading-relaxed">
+                  {role === 'player'
+                    ? 'A criação de partidas abertas, reserva de horários vagos e votação de MVP são exclusivas para atletas autenticados na plataforma.'
+                    : 'Acesse o painel B2B para cadastrar quadras, configurar preços dinâmicos e vender kits de churrasco, bebidas e locação de materiais no checkout.'}
+                </p>
 
-              <div className="space-y-3 pt-2">
-                {role === 'player' ? (
-                  <>
-                    <div className="flex items-center gap-3 text-xs text-slate-300">
-                      <CheckCircle2 className="w-4 h-4 text-neon shrink-0" />
-                      <span>Crie partidas públicas ou privadas e divida o Pix automaticamente</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-xs text-slate-300">
-                      <CheckCircle2 className="w-4 h-4 text-neon shrink-0" />
-                      <span>Histórico salvo no banco com evolução de OVR e Fair Play</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-xs text-slate-300">
-                      <CheckCircle2 className="w-4 h-4 text-neon shrink-0" />
-                      <span>Adicione amigos e convide jogadores próximos por GPS</span>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-3 text-xs text-slate-300">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>Controle de ocupação em tempo real e fim dos horários ociosos</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-xs text-slate-300">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>Venda antecipada de produtos do bar e aluguel de equipamentos</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-xs text-slate-300">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>Selo de Arena Verificada com repasse automático via Pix</span>
-                    </div>
-                  </>
-                )}
+                <div className="space-y-3 pt-2">
+                  {role === 'player' ? (
+                    <>
+                      <div className="flex items-center gap-3 text-xs text-slate-300">
+                        <CheckCircle2 className="w-4 h-4 text-neon shrink-0" />
+                        <span>Crie partidas públicas ou privadas e divida o Pix automaticamente</span>
+                      </div>
+                      <div className="flex items-center gap-3 text-xs text-slate-300">
+                        <CheckCircle2 className="w-4 h-4 text-neon shrink-0" />
+                        <span>Histórico salvo no banco com evolução de OVR e Fair Play</span>
+                      </div>
+                      <div className="flex items-center gap-3 text-xs text-slate-300">
+                        <CheckCircle2 className="w-4 h-4 text-neon shrink-0" />
+                        <span>Adicione amigos e convide jogadores próximos por GPS</span>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-3 text-xs text-slate-300">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>Controle de ocupação em tempo real e fim dos horários ociosos</span>
+                      </div>
+                      <div className="flex items-center gap-3 text-xs text-slate-300">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>Venda antecipada de produtos do bar e aluguel de equipamentos</span>
+                      </div>
+                      <div className="flex items-center gap-3 text-xs text-slate-300">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>Selo de Arena Verificada com repasse automático via Pix</span>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             </motion.div>
           </AnimatePresence>

@@ -619,6 +619,84 @@ export const ownerService = {
     return data;
   },
 
+  async getTeamDetails(teamId) {
+    const response = await fetch(`${MONGO_CONFIG.restApiUrl}/teams/${teamId}`, {
+      method: 'GET',
+      headers: getAuthHeaders(),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || 'Erro ao carregar detalhes do time.');
+    }
+    return data;
+  },
+
+  async updateTeam(teamId, payload) {
+    const response = await fetch(`${MONGO_CONFIG.restApiUrl}/teams/${teamId}`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || 'Erro ao editar time.');
+    }
+    return data;
+  },
+
+  async inviteTeamMembers(teamId, invitedMembers) {
+    const response = await fetch(`${MONGO_CONFIG.restApiUrl}/teams/${teamId}/invite`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ invitedMembers }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || 'Erro ao convidar jogadores.');
+    }
+    return data;
+  },
+
+  async getPublicTeams() {
+    const response = await fetch(`${MONGO_CONFIG.restApiUrl}/teams/public`, {
+      method: 'GET',
+      headers: getAuthHeaders(),
+    });
+    const data = await response.json().catch(() => ({ teams: [] }));
+    if (!response.ok) return [];
+    return Array.isArray(data.teams) ? data.teams : [];
+  },
+
+  async challengeMatchTeam(matchId, teamId) {
+    const response = await fetch(`${MONGO_CONFIG.restApiUrl}/matches/${matchId}/challenge`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ teamId }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || 'Erro ao enviar desafio.');
+    }
+    clientCache.invalidate('public_lobbies', { userScoped: false });
+    clientCache.invalidate('my_matches', { userScoped: true });
+    return data;
+  },
+
+  async respondToTeamChallenge(matchId, payload) {
+    const response = await fetch(`${MONGO_CONFIG.restApiUrl}/matches/${matchId}/challenge/respond`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || 'Erro ao responder desafio.');
+    }
+    clientCache.invalidate('public_lobbies', { userScoped: false });
+    clientCache.invalidate('my_matches', { userScoped: true });
+    return data;
+  },
+
   async respondToTeamInvite(teamId, action) {
     const response = await fetch(`${MONGO_CONFIG.restApiUrl}/teams/${teamId}/respond`, {
       method: 'POST',

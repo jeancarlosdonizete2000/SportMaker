@@ -172,21 +172,39 @@ export default function ProfileTab() {
       img.src = url;
     });
 
+  useEffect(() => {
+    if (user?.avatar && !selectedAvatar) {
+      setSelectedAvatar(user.avatar);
+    }
+  }, [user?.avatar]);
+
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setRemovingBg(true);
+    let finalDataUrl = '';
     try {
       const { removeBackground } = await import('@imgly/background-removal');
       const resultBlob = await removeBackground(file);
-      const compressed = await compressImageBlobToDataUrl(resultBlob);
-      if (compressed) setSelectedAvatar(compressed);
+      finalDataUrl = await compressImageBlobToDataUrl(resultBlob);
     } catch {
-      const compressed = await compressImageBlobToDataUrl(file);
-      if (compressed) setSelectedAvatar(compressed);
+      finalDataUrl = await compressImageBlobToDataUrl(file);
     } finally {
       setRemovingBg(false);
+      if (e.target) e.target.value = '';
+    }
+
+    if (finalDataUrl) {
+      setSelectedAvatar(finalDataUrl);
+      setSaving(true);
+      try {
+        await updateUserProfile({ avatar: finalDataUrl });
+        setSavedBanner(true);
+        setTimeout(() => setSavedBanner(false), 3000);
+      } finally {
+        setSaving(false);
+      }
     }
   };
 

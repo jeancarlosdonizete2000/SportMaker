@@ -27,6 +27,7 @@ const AccountSettingsTab = lazy(() => import('../components/dashboard/AccountSet
 const ArenaDetailsPage = lazy(() => import('./ArenaDetailsPage'));
 const MatchDetailsPage = lazy(() => import('./MatchDetailsPage'));
 const MatchEvaluationPage = lazy(() => import('./MatchEvaluationPage'));
+const TeamDetailsPage = lazy(() => import('./TeamDetailsPage'));
 const BookingModal = lazy(() => import('../components/modals/BookingModal'));
 const CreateMatchModal = lazy(() => import('../components/modals/CreateMatchModal'));
 const LocationConsentModal = lazy(() => import('../components/modals/LocationConsentModal'));
@@ -50,7 +51,6 @@ export default function UserHomePage({
   // Arenas Filter State (Inicializa instantaneamente do cache do navegador)
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [maxRadius, setMaxRadius] = useState(10);
   const [dbArenas, setDbArenas] = useState(() => ownerService.getCachedPublicArenas());
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -450,17 +450,22 @@ export default function UserHomePage({
 
   // Handle Creating a New Match
   const handleCreateMatch = async (newLobby) => {
+    const isPublic = newLobby.isPublicLobby !== false;
     try {
       const created = await ownerService.createMatch({
         ...newLobby,
-        isPublicLobby: true,
+        isPublicLobby: isPublic,
         role: 'Organizador (Host)',
-        status: 'Partida Publicada no Lobby',
+        status: isPublic ? 'Partida Publicada no Lobby' : 'Desafio Enviado',
       });
-      setPublicLobbies((prev) => [created, ...prev]);
+      if (created.isPublicLobby !== false) {
+        setPublicLobbies((prev) => [created, ...prev]);
+      }
       setMyMatches((prev) => [created, ...prev]);
     } catch {
-      setPublicLobbies((prev) => [newLobby, ...prev]);
+      if (isPublic) {
+        setPublicLobbies((prev) => [newLobby, ...prev]);
+      }
       setMyMatches((prev) => [
         {
           id: `my_${newLobby.id}`,
@@ -600,6 +605,9 @@ export default function UserHomePage({
       ],
       isPublicLobby,
       splitWithFriends: Boolean(splitWithFriends),
+      matchMode: activeBookingArena.matchMode || 'racha',
+      homeTeamId: activeBookingArena.homeTeamId || '',
+      challengedTeamId: activeBookingArena.challengedTeamId || '',
     };
 
     try {
@@ -911,7 +919,7 @@ export default function UserHomePage({
 
       {/* Main Content Area shifted right on Desktop for Sidebar */}
       <main className="md:pl-64 lg:pl-72 relative z-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 md:pt-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 md:pt-8">
           <Suspense fallback={<TabLoader />}>
             <Routes>
               <Route index element={<Navigate to="arenas" replace />} />
@@ -925,8 +933,6 @@ export default function UserHomePage({
                     onCategoryChange={setSelectedCategory}
                     searchQuery={searchQuery}
                     onSearchChange={setSearchQuery}
-                    maxRadius={maxRadius}
-                    onRadiusChange={setMaxRadius}
                     userLocation={userLocation}
                     onOpenLocationModal={() => setLocationModalOpen(true)}
                     onOpenArenaDetails={(arenaId) => {
@@ -955,8 +961,6 @@ export default function UserHomePage({
                     requestedLobbyIds={requestedLobbyIds}
                     onRequestJoinLobby={handleRequestJoinLobby}
                     onOpenCreateMatch={() => setCreateMatchModalOpen(true)}
-                    maxRadius={maxRadius}
-                    onRadiusChange={setMaxRadius}
                     userLocation={userLocation}
                     onOpenLocationModal={() => setLocationModalOpen(true)}
                   />
@@ -1007,11 +1011,12 @@ export default function UserHomePage({
                 }
               />
               <Route path="times" element={<TeamsTab />} />
+              <Route path="time/:teamId" element={<TeamDetailsPage />} />
               <Route path="amigos" element={<FriendsTab />} />
               <Route path="perfil" element={<ProfileTab />} />
               <Route path="seja-pro" element={<ProSubscriptionTab />} />
               <Route path="configuracoes" element={<AccountSettingsTab />} />
-              <Route path="*" element={<Navigate to="arenas" replace />} />
+              <Route path="*" element={<Navigate to="/app/arenas" replace />} />
             </Routes>
           </Suspense>
         </div>

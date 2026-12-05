@@ -32,7 +32,10 @@ export default function ArenaExplorerSection({
         </div>
 
         {/* Horizontal Scrollable Sport Pills (Mobile First) */}
-        <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-4 mb-8">
+        <div className="relative mb-8">
+          <div className="pointer-events-none absolute left-0 top-0 bottom-4 w-5 bg-gradient-to-r from-dark-950/90 to-transparent z-20" />
+          <div className="pointer-events-none absolute right-0 top-0 bottom-4 w-5 bg-gradient-to-l from-dark-950/90 to-transparent z-20" />
+          <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-4 px-4">
           {SPORTS_CATEGORIES.map((category) => {
             const isSelected = selectedCategory === category.id;
             const dbCount =
@@ -60,6 +63,7 @@ export default function ArenaExplorerSection({
               </button>
             );
           })}
+          </div>
         </div>
 
         {/* Arena Cards Grid */}

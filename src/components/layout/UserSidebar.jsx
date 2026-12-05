@@ -50,15 +50,6 @@ export default function UserSidebar({
           </div>
         </NavLink>
 
-        {/* Primary Highlight Action: Lobby de Partidas */}
-        <NavLink
-          to="/app/lobbies"
-          className="w-full py-3 px-4 rounded-xl bg-neon hover:bg-neon-400 text-dark-950 font-display font-extrabold text-xs sm:text-sm shadow-neon transition-all flex items-center justify-center gap-2"
-        >
-          <Users className="w-4 h-4 stroke-[2.5]" />
-          <span>Lobby de Partidas</span>
-        </NavLink>
-
         {/* Vertical Navigation Links with Router NavLink */}
         <div className="space-y-1">
           <span className="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-2">

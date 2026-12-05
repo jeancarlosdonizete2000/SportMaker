@@ -11,6 +11,7 @@ import {
   Users,
   Eye,
   Navigation,
+  Swords,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { SPORTS_CATEGORIES } from '../../data/mockData';
@@ -42,6 +43,7 @@ export default function PublicLobbiesTab({
   const { user, isPro } = useAuth();
   const navigate = useNavigate();
   const [selectedSport, setSelectedSport] = useState('all');
+  const [selectedMatchMode, setSelectedMatchMode] = useState('racha'); // 'racha' | 'team_vs_team'
 
   // Filtra apenas partidas válidas: hoje ou 1 dia futuro (amanhã), não encerradas e não canceladas
   const activeValidLobbies = useMemo(
@@ -49,7 +51,7 @@ export default function PublicLobbiesTab({
     [lobbies]
   );
 
-  const filteredLobbies = useMemo(
+  const sportFilteredLobbies = useMemo(
     () =>
       activeValidLobbies.filter((lobby) => {
         if (selectedSport === 'all') return true;
@@ -58,11 +60,75 @@ export default function PublicLobbiesTab({
     [activeValidLobbies, selectedSport]
   );
 
+  const filteredLobbies = useMemo(
+    () =>
+      sportFilteredLobbies.filter((lobby) => {
+        if (selectedMatchMode === 'all') return true;
+        if (selectedMatchMode === 'team_vs_team') return lobby.matchMode === 'team_vs_team';
+        return lobby.matchMode !== 'team_vs_team';
+      }),
+    [sportFilteredLobbies, selectedMatchMode]
+  );
+
+  const friendlyCount = useMemo(
+    () => sportFilteredLobbies.filter((l) => l.matchMode !== 'team_vs_team').length,
+    [sportFilteredLobbies]
+  );
+  const teamVsTeamCount = useMemo(
+    () => sportFilteredLobbies.filter((l) => l.matchMode === 'team_vs_team').length,
+    [sportFilteredLobbies]
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Navegação por Abas: Amistosas e Time x Time (estilo Minhas Partidas) */}
+      <div className="glass-card rounded-2xl p-1.5 border border-white/15 grid grid-cols-2 gap-1.5 relative">
+        {[
+          { id: 'racha', label: 'Amistosas', count: friendlyCount, Icon: Users },
+          { id: 'team_vs_team', label: 'Time x Time', count: teamVsTeamCount, Icon: Swords },
+        ].map((tab) => {
+          const isActive = selectedMatchMode === tab.id;
+          const Icon = tab.Icon;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSelectedMatchMode(tab.id)}
+              className={`relative z-10 py-2.5 px-2 sm:px-3 rounded-xl font-display font-extrabold text-[11px] sm:text-sm transition-colors flex items-center justify-center gap-1.5 ${
+                isActive
+                  ? 'text-dark-950'
+                  : 'text-slate-300 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="lobbiesMatchModeActiveTab"
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 rounded-xl bg-neon shadow-neon -z-10"
+                />
+              )}
+              {Icon && <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />}
+              <span className="truncate">{tab.label}</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-black transition-colors ${
+                  isActive
+                    ? 'bg-dark-950/20 text-dark-950'
+                    : 'bg-white/10 text-slate-400'
+                }`}
+              >
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Barra de Esportes + Filtro de Região & Raio de Distância */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1">
+        <div className="relative min-w-0 flex-1">
+          <div className="pointer-events-none absolute left-0 top-0 bottom-1 w-5 bg-gradient-to-r from-dark-950/90 to-transparent z-20" />
+          <div className="pointer-events-none absolute right-0 top-0 bottom-1 w-5 bg-gradient-to-l from-dark-950/90 to-transparent z-20" />
+          <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 px-4">
           {SPORTS_CATEGORIES.map((cat) => {
             const active = selectedSport === cat.id;
             const count =
@@ -78,8 +144,8 @@ export default function PublicLobbiesTab({
                 onClick={() => setSelectedSport(cat.id)}
                 className={`relative shrink-0 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-colors flex items-center gap-2 ${
                   active
-                    ? 'text-dark-950 border-transparent'
-                    : 'bg-dark-900/90 text-slate-300 border-white/10 hover:border-white/25'
+                    ? 'z-10 text-dark-950 border-transparent'
+                    : 'z-0 bg-dark-900/90 text-slate-300 border-white/10 hover:border-white/25'
                 }`}
               >
                 {active && (
@@ -100,6 +166,7 @@ export default function PublicLobbiesTab({
               </motion.button>
             );
           })}
+          </div>
         </div>
 
         {onOpenLocationModal && (
@@ -179,6 +246,21 @@ export default function PublicLobbiesTab({
 
                   {/* Title & Arena */}
                   <div>
+                    {lobby.matchMode === 'team_vs_team' && (
+                      <div className="mb-2 inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[11px] font-display font-black uppercase tracking-wide">
+                        <span>⚔️ Time x Time:</span>
+                        <span className="text-white">
+                          {lobby.homeTeamTag ? `[${lobby.homeTeamTag}] ` : ''}
+                          {lobby.homeTeamName || 'Time da Casa'}
+                        </span>
+                        <span className="text-amber-400">VS</span>
+                        <span className="text-neon">
+                          {lobby.awayTeamName
+                            ? `${lobby.awayTeamTag ? `[${lobby.awayTeamTag}] ` : ''}${lobby.awayTeamName}`
+                            : 'Aberto a Desafios'}
+                        </span>
+                      </div>
+                    )}
                     <h3 className="font-display font-extrabold text-lg sm:text-xl text-white">
                       {lobby.title}
                     </h3>

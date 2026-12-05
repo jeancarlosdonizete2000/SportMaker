@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Crown, Sparkles, Zap, ShieldCheck, ArrowRight } from 'lucide-react';
+import { Crown, Sparkles, ArrowRight } from 'lucide-react';
 import { CARD_THEMES } from '../../data/mockData';
 import PlayerCard from '../cards/PlayerCard';
 import VariableProximity from '../ui/VariableProximity';
@@ -21,7 +21,7 @@ const HERO_PRO_PLAYER_BASE = {
   mvpCount: 38,
   fairPlay: 4.98,
   friendsCount: 284,
-  avatar: '/players/hero-player-16.jpg',
+  avatar: '/players/hero-player-16.png',
   isPro: true,
   stats: {
     ritmo: 95,
@@ -33,64 +33,13 @@ const HERO_PRO_PLAYER_BASE = {
   },
 };
 
-const CUTOUT_CACHE_KEY = 'sm_hero_player_16_cutout_v1';
-
 export default function PlayerProfileSection() {
   const titleRef = useRef(null);
   const navigate = useNavigate();
   const [activeThemeIndex, setActiveThemeIndex] = useState(FUTURE_STARS_INDEX);
-  const [cutoutAvatar, setCutoutAvatar] = useState(() => {
-    try {
-      return sessionStorage.getItem(CUTOUT_CACHE_KEY) || '/players/hero-player-16.jpg';
-    } catch {
-      return '/players/hero-player-16.jpg';
-    }
-  });
-
-  // Recorta automaticamente o fundo da foto do jogador via IA (e guarda em cache na sessão)
-  useEffect(() => {
-    let cancelled = false;
-    try {
-      if (sessionStorage.getItem(CUTOUT_CACHE_KEY)) return;
-    } catch {
-      // ignora
-    }
-
-    (async () => {
-      try {
-        const response = await fetch('/players/hero-player-16.jpg');
-        if (!response.ok) return;
-        const inputBlob = await response.blob();
-        const { removeBackground } = await import('@imgly/background-removal');
-        const blob = await removeBackground(inputBlob);
-        if (cancelled || !blob) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (!cancelled && typeof reader.result === 'string') {
-            setCutoutAvatar(reader.result);
-            try {
-              sessionStorage.setItem(CUTOUT_CACHE_KEY, reader.result);
-            } catch {
-              // storage cheio, segue com estado em memória
-            }
-          }
-        };
-        reader.readAsDataURL(blob);
-      } catch {
-        // mantém imagem original caso falhe
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const currentTheme = PRO_THEMES[activeThemeIndex] || PRO_THEMES[0];
-  const showcasePlayer = {
-    ...HERO_PRO_PLAYER_BASE,
-    avatar: cutoutAvatar,
-  };
+  const showcasePlayer = HERO_PRO_PLAYER_BASE;
 
   return (
     <section

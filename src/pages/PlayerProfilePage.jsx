@@ -155,10 +155,11 @@ export default function PlayerProfilePage() {
         <button
           type="button"
           onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-2 text-sm font-bold text-slate-300 hover:text-neon transition"
+          aria-label="Voltar"
+          className="inline-flex items-center justify-center gap-2 p-2.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-sm font-bold text-slate-300 hover:text-neon transition"
         >
-          <ArrowLeft className="w-4 h-4" />
-          Voltar
+          <ArrowLeft className="w-4 h-4 text-neon" />
+          <span className="hidden sm:inline">Voltar</span>
         </button>
 
         <div className="glass-panel rounded-3xl p-6 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
