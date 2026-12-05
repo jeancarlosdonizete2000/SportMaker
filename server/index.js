@@ -27,24 +27,55 @@ const ALLOWED_ORIGINS = new Set(
     'http://127.0.0.1:4173',
     process.env.FRONTEND_URL,
     process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+    process.env.VERCEL_BRANCH_URL ? `https://${process.env.VERCEL_BRANCH_URL}` : '',
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : '',
     ...(process.env.ALLOWED_ORIGINS || '').split(','),
   ]
     .map((o) => String(o || '').trim().replace(/\/+$/, ''))
     .filter(Boolean)
 );
 
+const LOCAL_DEV_ORIGIN_REGEX =
+  /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3})(:\d+)?$/i;
+
+function isAllowedRequestOrigin(origin, req) {
+  if (!origin) return true;
+  const normalized = String(origin).trim().replace(/\/+$/, '');
+  if (ALLOWED_ORIGINS.has(normalized)) return true;
+
+  // Permite automaticamente requisições same-origin (ex.: domínio principal na Vercel ou domínio próprio)
+  try {
+    const originHost = new URL(normalized).host.toLowerCase();
+    const reqHost = String(
+      req.headers['x-forwarded-host'] || req.headers.host || ''
+    )
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+    if (reqHost && originHost === reqHost) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+
+  // Em desenvolvimento local, aceita qualquer porta do Vite/Preview (5173, 5174, 3000, rede local)
+  if (!process.env.VERCEL && process.env.NODE_ENV !== 'production') {
+    if (LOCAL_DEV_ORIGIN_REGEX.test(normalized)) return true;
+  }
+
+  return false;
+}
+
 app.use(
-  cors({
-    origin(origin, callback) {
-      // Permite requisições server-to-server ou same-origin sem header Origin
-      if (!origin) return callback(null, true);
-      const normalized = origin.replace(/\/+$/, '');
-      if (ALLOWED_ORIGINS.has(normalized)) {
-        return callback(null, true);
-      }
-      return callback(new Error('Origem não autorizada pelo CORS.'));
-    },
-    credentials: true,
+  cors((req, callback) => {
+    const origin = req.headers.origin;
+    if (isAllowedRequestOrigin(origin, req)) {
+      return callback(null, { origin: true, credentials: true });
+    }
+    return callback(null, { origin: false, credentials: false });
   })
 );
 
@@ -57,6 +88,7 @@ const globalApiLimiter = rateLimit({
   max: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  validate: false,
   message: { message: 'Muitas requisições. Aguarde alguns instantes e tente novamente.' },
 });
 
@@ -65,6 +97,7 @@ const authRateLimiter = rateLimit({
   max: 20,
   standardHeaders: true,
   legacyHeaders: false,
+  validate: false,
   message: { message: 'Muitas tentativas de autenticação. Aguarde 15 minutos.' },
 });
 

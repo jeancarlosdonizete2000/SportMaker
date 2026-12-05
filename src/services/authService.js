@@ -71,7 +71,18 @@ export const authService = {
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(data.message || 'E-mail ou senha inválidos.');
+      if (data.message) {
+        throw new Error(data.message);
+      }
+      if (response.status === 401) {
+        throw new Error('E-mail ou senha inválidos.');
+      }
+      if (response.status === 429) {
+        throw new Error('Muitas tentativas de login. Aguarde alguns minutos e tente novamente.');
+      }
+      throw new Error(
+        `Falha temporária no servidor de autenticação (HTTP ${response.status}). Verifique se o servidor foi reiniciado.`
+      );
     }
 
     this.saveSession(data.user, data.token);
