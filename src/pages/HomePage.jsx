@@ -13,6 +13,7 @@ import {
 import { ownerService } from '../services/ownerService';
 
 const PlayerProfileSection = lazy(() => import('../components/sections/PlayerProfileSection'));
+const TeamMatchesSection = lazy(() => import('../components/sections/TeamMatchesSection'));
 const CommunitySection = lazy(() => import('../components/sections/CommunitySection'));
 const EvaluationShowcaseSection = lazy(() => import('../components/sections/EvaluationShowcaseSection'));
 const ArenaOwnersSection = lazy(() => import('../components/sections/ArenaOwnersSection'));
@@ -346,6 +347,16 @@ export default function HomePage({
 
       <Suspense fallback={null}>
         <PlayerProfileSection />
+
+        <TeamMatchesSection
+          onCreateTeamClick={() => {
+            if (isAuthenticated && user?.role === 'player') {
+              navigate('/app/times');
+            } else {
+              onNavigateLogin('player');
+            }
+          }}
+        />
 
         <CommunitySection
           lobbies={lobbies}

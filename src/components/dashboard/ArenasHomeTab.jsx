@@ -377,21 +377,6 @@ export default function ArenasHomeTab({
                     </span>
                   </div>
 
-                  {/* 5 Stars + Reviews Count Overlay */}
-                  <div className="absolute top-3.5 right-3.5 bg-dark-950/90 backdrop-blur-md border border-amber-400/30 px-3 py-1.5 rounded-2xl flex flex-col items-end">
-                    <div className="flex items-center gap-1.5">
-                      <FiveStarsDisplay rating={(arena.reviewsCount || 0) > 0 ? arena.rating : 0} />
-                      <span className="font-display font-black text-xs text-amber-400">
-                        {(arena.reviewsCount || 0) > 0 ? Number(arena.rating || 0).toFixed(1) : '—'}
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-semibold text-slate-300">
-                      {(arena.reviewsCount || 0) > 0
-                        ? `${arena.reviewsCount} ${arena.reviewsCount === 1 ? 'avaliação real' : 'avaliações reais'}`
-                        : 'Sem avaliações ainda'}
-                    </span>
-                  </div>
-
                   {/* Arena Title Overlay */}
                   <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between">
                     <div>

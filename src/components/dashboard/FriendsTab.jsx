@@ -585,27 +585,6 @@ export default function FriendsTab() {
 
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() =>
-                      setInvitedIds((prev) => ({ ...prev, [friend.id]: !prev[friend.id] }))
-                    }
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                      invited
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                        : 'bg-neon text-dark-950 hover:bg-neon-400'
-                    }`}
-                  >
-                    {invited ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" /> Convocado
-                      </>
-                    ) : (
-                      <>
-                        <MessageSquare className="w-3.5 h-3.5" /> Chamar p/ Jogo
-                      </>
-                    )}
-                  </button>
-
-                  <button
                     onClick={() => handleRemoveFriend(friend.id)}
                     disabled={actionId === friend.id}
                     title="Remover amigo"

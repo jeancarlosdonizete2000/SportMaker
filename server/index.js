@@ -3970,29 +3970,41 @@ app.post('/api/evaluations', async (req, res) => {
       }
     }
 
-    // Atualiza notas reais dos jogadores avaliados na partida
+    // Atualiza estatísticas reais (individualmente ou pela média) dos jogadores avaliados na partida
+    const STAT_KEYS = ['ritmo', 'finalizacao', 'passe', 'defesa', 'fisico', 'fairPlay'];
+    const evolveSingleStat = (prevVal, rawScore0to10) => {
+      const clampedScore = Math.min(10, Math.max(0, Number(rawScore0to10) || 0));
+      const target = Math.min(99, Math.max(10, Math.round(clampedScore * 10)));
+      const prev = Number(prevVal) || 0;
+      if (prev <= 0) return target;
+      const bonus = clampedScore >= 8.5 ? 1 : 0;
+      return Math.min(99, Math.max(10, Math.round(prev * 0.7 + target * 0.3 + bonus)));
+    };
+
     if (Array.isArray(playerRatings)) {
       for (const pr of playerRatings) {
-        if (pr.id && mongoose.Types.ObjectId.isValid(pr.id) && typeof pr.score === 'number') {
+        if (pr.id && mongoose.Types.ObjectId.isValid(pr.id)) {
           const targetUser = await User.findById(pr.id);
           if (targetUser) {
-            const scaled = Math.min(100, Math.max(0, Math.round(pr.score * 10)));
-            const prevMatches = targetUser.matchesCount || 0;
-            const prevOvr = targetUser.ovr || 0;
-            const newOvr =
-              prevOvr === 0
-                ? scaled
-                : Math.round((prevOvr * Math.max(1, prevMatches) + scaled) / (Math.max(1, prevMatches) + 1));
+            const baseScore = typeof pr.score === 'number' ? pr.score : 8.0;
+            const incomingStats = pr.stats && typeof pr.stats === 'object' ? pr.stats : {};
+            const currentStats = targetUser.stats || {};
+
+            const nextStats = {};
+            for (const key of STAT_KEYS) {
+              const rawAttrScore =
+                typeof incomingStats[key] === 'number' ? incomingStats[key] : baseScore;
+              nextStats[key] = evolveSingleStat(currentStats[key], rawAttrScore);
+            }
+
+            const newOvr = Math.round(
+              STAT_KEYS.reduce((sum, k) => sum + nextStats[k], 0) / STAT_KEYS.length
+            );
+
+            targetUser.stats = nextStats;
+            targetUser.markModified('stats');
             targetUser.ovr = newOvr;
-            targetUser.fairPlay = Number(((pr.score / 2)).toFixed(2));
-            targetUser.stats = {
-              ritmo: scaled,
-              finalizacao: scaled,
-              passe: scaled,
-              defesa: scaled,
-              fisico: scaled,
-              fairPlay: scaled,
-            };
+            targetUser.fairPlay = Number(Math.min(5, Math.max(0, nextStats.fairPlay / 20)).toFixed(2));
             await targetUser.save();
           }
         }

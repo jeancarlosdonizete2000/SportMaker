@@ -11,7 +11,11 @@ import {
   CheckCircle2,
   Crown,
   Zap,
+  Sliders,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { MONGO_CONFIG } from '../services/mongoClient';
 import { ownerService } from '../services/ownerService';
 import { clientCache } from '../utils/clientCache';
@@ -62,6 +66,26 @@ const PLAYER_BADGES = [
   { id: 'fairplay', label: 'Fair Play', icon: Award },
 ];
 
+const PLAYER_STAT_ATTRIBUTES = [
+  { key: 'ritmo', code: 'RIT', label: 'Ritmo & Velocidade' },
+  { key: 'finalizacao', code: 'FIN', label: 'Finalização' },
+  { key: 'passe', code: 'PAS', label: 'Passe & Visão' },
+  { key: 'defesa', code: 'DEF', label: 'Defesa & Marcação' },
+  { key: 'fisico', code: 'FIS', label: 'Físico & Fôlego' },
+  { key: 'fairPlay', code: 'FPL', label: 'Fair Play & Respeito' },
+];
+
+function createInitialStats(defaultVal = 8.5) {
+  return {
+    ritmo: defaultVal,
+    finalizacao: defaultVal,
+    passe: defaultVal,
+    defesa: defaultVal,
+    fisico: defaultVal,
+    fairPlay: defaultVal,
+  };
+}
+
 function getScoreTheme(score) {
   if (score >= 9) {
     return {
@@ -106,6 +130,7 @@ function getScoreTheme(score) {
 export default function MatchEvaluationPage({ myMatches = [], onEvaluationComplete }) {
   const { matchId } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const match =
     myMatches.find((m) => String(m.id) === String(matchId)) || myMatches[0];
@@ -114,17 +139,27 @@ export default function MatchEvaluationPage({ myMatches = [], onEvaluationComple
   const [arenaComment, setArenaComment] = useState('');
   const [mvpPlayerId, setMvpPlayerId] = useState(null);
 
-  // Notas de 0 a 10 e emblemas por jogador (baseado nos participantes reais da partida ou amigos reais do usuário)
+  // Notas de 0 a 10, estatísticas individuais e emblemas por jogador
   const [playerEvaluations, setPlayerEvaluations] = useState([]);
 
   useEffect(() => {
-    const participants = (match?.participants || []).map((p) => ({
+    const myId = String(user?._id || user?.id || '');
+    const rawParticipants = match?.participants || [];
+    const others = rawParticipants.filter(
+      (p) => String(p.userId || p.id || '') !== myId
+    );
+    const baseList = others.length > 0 ? others : rawParticipants;
+
+    const participants = baseList.map((p) => ({
       id: p.userId || p.id,
       name: p.name,
       avatar: p.avatar || '',
       sport: p.role || 'Atleta da Partida',
       ovr: p.ovr ?? 0,
       score: 8.5,
+      evalMode: 'average', // 'average' | 'single_stat'
+      activeStatIdx: 0,
+      stats: createInitialStats(8.5),
       badges: ['Fair Play'],
     }));
 
@@ -142,6 +177,9 @@ export default function MatchEvaluationPage({ myMatches = [], onEvaluationComple
             sport: f.sport || 'Atleta',
             ovr: f.ovr || 88,
             score: 8.5,
+            evalMode: 'average',
+            activeStatIdx: 0,
+            stats: createInitialStats(8.5),
             badges: ['Fair Play'],
           }));
           setPlayerEvaluations(friendsList);
@@ -149,7 +187,7 @@ export default function MatchEvaluationPage({ myMatches = [], onEvaluationComple
         })
         .catch(() => {});
     }
-  }, [match]);
+  }, [match, user?._id, user?.id]);
 
   const [submitting, setSubmitting] = useState(false);
   const [submittedResult, setSubmittedResult] = useState(null);
@@ -157,21 +195,75 @@ export default function MatchEvaluationPage({ myMatches = [], onEvaluationComple
   const selectedTier =
     ARENA_TIERS.find((t) => t.stars === arenaStars) || ARENA_TIERS[0];
 
+  const syncMvpFromList = (updated) => {
+    const highest = updated.reduce(
+      (best, curr) => (curr.score > best.score ? curr : best),
+      updated[0]
+    );
+    if (highest) {
+      setMvpPlayerId(highest.id);
+    }
+    return updated;
+  };
+
+  // Modo Média: aplica a mesma nota para todas as 6 estatísticas do jogador
   const handleScoreChange = (playerId, newScore) => {
     const parsed = Number(newScore);
-    setPlayerEvaluations((prev) => {
-      const updated = prev.map((p) =>
-        p.id === playerId ? { ...p, score: parsed } : p
-      );
-      // Atualiza automaticamente o selo de MVP para o jogador com a maior nota
-      const highest = updated.reduce((best, curr) =>
-        curr.score > best.score ? curr : best
-      , updated[0]);
-      if (highest) {
-        setMvpPlayerId(highest.id);
-      }
-      return updated;
-    });
+    setPlayerEvaluations((prev) =>
+      syncMvpFromList(
+        prev.map((p) =>
+          p.id === playerId
+            ? {
+                ...p,
+                score: parsed,
+                stats: createInitialStats(parsed),
+              }
+            : p
+        )
+      )
+    );
+  };
+
+  // Alterna entre "Média p/ Todas" e "Uma Estatística por Vez"
+  const handleToggleEvalMode = (playerId, mode) => {
+    setPlayerEvaluations((prev) =>
+      prev.map((p) => (p.id === playerId ? { ...p, evalMode: mode } : p))
+    );
+  };
+
+  const handleSelectActiveStat = (playerId, idx) => {
+    setPlayerEvaluations((prev) =>
+      prev.map((p) =>
+        p.id === playerId
+          ? {
+              ...p,
+              activeStatIdx:
+                (idx + PLAYER_STAT_ATTRIBUTES.length) % PLAYER_STAT_ATTRIBUTES.length,
+            }
+          : p
+      )
+    );
+  };
+
+  // Modo Uma Estatística por Vez: altera apenas o atributo ativo e recalcula a média
+  const handleSingleStatChange = (playerId, statKey, newVal) => {
+    const parsed = Number(newVal);
+    setPlayerEvaluations((prev) =>
+      syncMvpFromList(
+        prev.map((p) => {
+          if (p.id !== playerId) return p;
+          const nextStats = { ...(p.stats || createInitialStats(p.score)), [statKey]: parsed };
+          const avg =
+            PLAYER_STAT_ATTRIBUTES.reduce((sum, attr) => sum + Number(nextStats[attr.key] ?? 0), 0) /
+            PLAYER_STAT_ATTRIBUTES.length;
+          return {
+            ...p,
+            stats: nextStats,
+            score: Number(avg.toFixed(1)),
+          };
+        })
+      )
+    );
   };
 
   const handleToggleBadge = (playerId, badgeLabel) => {
@@ -512,15 +604,108 @@ export default function MatchEvaluationPage({ myMatches = [], onEvaluationComple
                     })}
                   </div>
 
-                  {/* Nota de 0 a 10 com Barra Animada em Gradiente */}
+                  {/* Nota de 0 a 10: Média p/ Todas OU Uma Estatística por Vez */}
                   {(() => {
-                    const theme = getScoreTheme(player.score);
-                    const pct = Math.min(100, Math.max(0, (player.score / 10) * 100));
+                    const isDetailed = player.evalMode === 'single_stat';
+                    const activeIdx = player.activeStatIdx || 0;
+                    const activeAttr =
+                      PLAYER_STAT_ATTRIBUTES[activeIdx] || PLAYER_STAT_ATTRIBUTES[0];
+                    const currentStatVal = Number(
+                      player.stats?.[activeAttr.key] ?? player.score
+                    );
+                    const displayVal = isDetailed ? currentStatVal : player.score;
+                    const theme = getScoreTheme(displayVal);
+                    const pct = Math.min(100, Math.max(0, (displayVal / 10) * 100));
+                    const overallTheme = getScoreTheme(player.score);
+
                     return (
-                      <div className="space-y-2 pt-2 border-t border-white/10">
+                      <div className="space-y-3 pt-3 border-t border-white/10">
+                        {/* Mode Switcher */}
+                        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-dark-900 border border-white/10">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleEvalMode(player.id, 'average')}
+                            className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1 ${
+                              !isDetailed
+                                ? 'bg-neon text-dark-950 font-extrabold shadow-neon'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            <Sparkles className="w-3 h-3" />
+                            Mesma Nota p/ Todas
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleEvalMode(player.id, 'single_stat')}
+                            className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1 ${
+                              isDetailed
+                                ? 'bg-neon text-dark-950 font-extrabold shadow-neon'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            <Sliders className="w-3 h-3" />
+                            1 Estatística por Vez
+                          </button>
+                        </div>
+
+                        {/* Navegador de Estatísticas (Apenas no modo 1 por vez) */}
+                        {isDetailed && (
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-6 gap-1">
+                              {PLAYER_STAT_ATTRIBUTES.map((attr, idx) => {
+                                const val = Number(player.stats?.[attr.key] ?? player.score);
+                                const isCurrent = idx === activeIdx;
+                                return (
+                                  <button
+                                    key={attr.key}
+                                    type="button"
+                                    onClick={() => handleSelectActiveStat(player.id, idx)}
+                                    className={`py-1.5 px-1 rounded-lg border text-center transition-all ${
+                                      isCurrent
+                                        ? 'bg-neon/20 border-neon text-neon'
+                                        : 'bg-white/5 border-white/10 text-slate-300 hover:border-white/25'
+                                    }`}
+                                  >
+                                    <span className="block text-[9px] font-black uppercase">
+                                      {attr.code}
+                                    </span>
+                                    <span className="block text-[11px] font-display font-black">
+                                      {val.toFixed(1)}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <div className="flex items-center justify-between bg-dark-900/90 border border-white/10 rounded-xl px-2.5 py-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleSelectActiveStat(player.id, activeIdx - 1)}
+                                className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300"
+                                aria-label="Estatística anterior"
+                              >
+                                <ChevronLeft className="w-4 h-4 text-neon" />
+                              </button>
+                              <span className="text-xs font-display font-extrabold text-white">
+                                {activeIdx + 1}/6 • {activeAttr.label}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectActiveStat(player.id, activeIdx + 1)}
+                                className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300"
+                                aria-label="Próxima estatística"
+                              >
+                                <ChevronRight className="w-4 h-4 text-neon" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
                         <div className="flex items-center justify-between text-xs">
                           <span className="text-slate-400 font-semibold">
-                            Nota da Partida (0 a 10):
+                            {isDetailed
+                              ? `Nota de ${activeAttr.code} (0 a 10):`
+                              : 'Média p/ todas as estatísticas:'}
                           </span>
                           <div className="flex items-center gap-2">
                             <span
@@ -531,7 +716,7 @@ export default function MatchEvaluationPage({ myMatches = [], onEvaluationComple
                             <span
                               className={`font-display font-black text-xl transition-colors duration-300 ${theme.text}`}
                             >
-                              {player.score.toFixed(1)}
+                              {displayVal.toFixed(1)}
                             </span>
                           </div>
                         </div>
@@ -546,11 +731,28 @@ export default function MatchEvaluationPage({ myMatches = [], onEvaluationComple
                             min="0"
                             max="10"
                             step="0.5"
-                            value={player.score}
-                            onChange={(e) => handleScoreChange(player.id, e.target.value)}
+                            value={displayVal}
+                            onChange={(e) =>
+                              isDetailed
+                                ? handleSingleStatChange(
+                                    player.id,
+                                    activeAttr.key,
+                                    e.target.value
+                                  )
+                                : handleScoreChange(player.id, e.target.value)
+                            }
                             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                           />
                         </div>
+
+                        {isDetailed && (
+                          <div className="flex items-center justify-between text-[11px] pt-1 text-slate-400">
+                            <span>Média calculada da partida:</span>
+                            <strong className={`font-display font-black text-sm ${overallTheme.text}`}>
+                              {player.score.toFixed(1)}
+                            </strong>
+                          </div>
+                        )}
                       </div>
                     );
                   })()}
