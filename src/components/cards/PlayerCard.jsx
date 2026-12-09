@@ -31,11 +31,15 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
     if (!isProCard) return { hasGlow: false };
     switch (theme?.id) {
       case 'card-bronze-pro':
+      case 'card-midnight-gold-pro':
         return { hasGlow: false };
       case 'card-ouro-pro':
       case 'card-totw-black-gold-pro':
       case 'card-icon-pro':
       case 'card-fut-red-pro':
+      case 'card-emerald-gold-pro':
+      case 'card-carbon-ruby-pro':
+      case 'card-sapphire-chrome-pro':
         return {
           hasGlow: true,
           singleBeamOnly: true,
@@ -43,6 +47,7 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
           beamsClass: 'prismatic-single-white-beam',
           auraGradient: '',
         };
+      case 'card-holo-diamond-pro':
       case 'card-future-stars-pro':
       default:
         return {
@@ -155,6 +160,17 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
   };
 
   const effect = theme?.effect || 'none';
+  const isLightCard = Boolean(theme?.isLightCard);
+  const isPrismaticDiamondCard = theme?.id === 'card-holo-diamond-pro';
+  const isFutureStarsCard = theme?.id === 'card-future-stars-pro';
+  const isMidnightGoldCard = theme?.id === 'card-midnight-gold-pro';
+  const hasClockwiseOutline =
+    isPrismaticDiamondCard || isFutureStarsCard || isMidnightGoldCard;
+  const clockwiseConicClass = isFutureStarsCard
+    ? 'prismatic-clockwise-conic-blue'
+    : isMidnightGoldCard
+      ? 'prismatic-clockwise-conic-fire'
+      : 'prismatic-clockwise-conic';
   const isGold = effect === 'gold';
   const isLightning = effect === 'lightning';
   const isFire = effect === 'fire';
@@ -196,7 +212,13 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
   const renderDetailsContent = () => (
     <>
       {/* FAIXA CENTRAL DE NOME DO JOGADOR (ESTILO EA SPORTS FC) */}
-      <div className="relative z-10 max-w-[88%] mx-auto rounded-lg text-center py-2 border-y border-white/20 bg-black/35 backdrop-blur-sm my-1">
+      <div
+        className={`relative z-10 max-w-[88%] mx-auto rounded-lg text-center py-2 border-y backdrop-blur-sm my-1 ${
+          isLightCard
+            ? 'border-slate-900/20 bg-slate-900/75'
+            : 'border-white/20 bg-black/35'
+        }`}
+      >
         <h3 className="font-display font-black text-xl sm:text-2xl uppercase tracking-wider text-white truncate px-2 drop-shadow">
           {player.nickname ? player.nickname : player.name}
         </h3>
@@ -207,8 +229,16 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
       </div>
 
       {/* GRADE DE 6 ATRIBUTOS EM 2 COLUNAS (PAC, SHO, PAS | DRI/DEF, PHY, FPL) */}
-      <div className="relative z-10 grid grid-cols-2 gap-4 py-1.5 px-2 border-b border-white/15">
-        <div className="space-y-0.5 border-r border-white/15 pr-3">
+      <div
+        className={`relative z-10 grid grid-cols-2 gap-4 py-1.5 px-2 border-b ${
+          isLightCard ? 'border-slate-900/20' : 'border-white/15'
+        }`}
+      >
+        <div
+          className={`space-y-0.5 border-r pr-3 ${
+            isLightCard ? 'border-slate-900/20' : 'border-white/15'
+          }`}
+        >
           {sixAttributesLeft.map((attr) => (
             <div
               key={attr.code}
@@ -218,7 +248,11 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
               <span className={`font-display font-black text-sm ${theme.accentText}`}>
                 {attr.val}
               </span>
-              <span className="font-display font-bold tracking-wider text-slate-200">
+              <span
+                className={`font-display font-bold tracking-wider ${
+                  isLightCard ? 'text-slate-700' : 'text-slate-200'
+                }`}
+              >
                 {attr.code}
               </span>
             </div>
@@ -235,7 +269,11 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
               <span className={`font-display font-black text-sm ${theme.accentText}`}>
                 {attr.val}
               </span>
-              <span className="font-display font-bold tracking-wider text-slate-200">
+              <span
+                className={`font-display font-bold tracking-wider ${
+                  isLightCard ? 'text-slate-700' : 'text-slate-200'
+                }`}
+              >
                 {attr.code}
               </span>
             </div>
@@ -246,7 +284,13 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
       {/* RODAPÉ DA CARTINHA: APENAS MVPs */}
       <div className="relative z-10 pt-1.5 flex items-center justify-center text-center text-[11px]">
         <div>
-          <span className="text-slate-400 block text-[9px] uppercase font-bold">MVPs</span>
+          <span
+            className={`block text-[9px] uppercase font-bold ${
+              isLightCard ? 'text-slate-600' : 'text-slate-400'
+            }`}
+          >
+            MVPs
+          </span>
           <span className={`font-display font-black text-sm ${theme.accentText}`}>
             {player.mvpCount ?? 0} 🏆
           </span>
@@ -318,13 +362,33 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
           />
         )}
 
+        {/* Contorno Contínuo no Sentido Horário (Card Prismático = multicor fria | Future Stars = gradiente azul) */}
+        {hasClockwiseOutline && prismaticMaskStyle && (
+          <>
+            {/* Halo suave externo acompanhando o giro horário */}
+            <div
+              className="absolute -inset-[5px] z-0 overflow-hidden blur-[6px] opacity-65 pointer-events-none"
+              style={prismaticMaskStyle}
+            >
+              <div className={`absolute -inset-[45%] ${clockwiseConicClass}`} />
+            </div>
+            {/* Borda nítida de contorno do escudo girando no sentido horário */}
+            <div
+              className="absolute -inset-[3.5px] z-0 overflow-hidden pointer-events-none"
+              style={prismaticMaskStyle}
+            >
+              <div className={`absolute -inset-[45%] ${clockwiseConicClass}`} />
+            </div>
+          </>
+        )}
+
         {/* Moldura Externa em Formato de Escudo EA Sports FC (Ultimate Team) */}
         <motion.div
           layout
           transition={{ type: 'spring', stiffness: 300, damping: 26 }}
           className={
             theme.bgImage
-              ? 'relative transition-all duration-300'
+              ? 'relative z-10 transition-all duration-300'
               : `fc-card-shield p-[3px] transition-all duration-300 ${isGold
                 ? 'bg-gradient-to-b from-amber-200 via-yellow-500 to-amber-700'
                 : isLightning
@@ -376,24 +440,63 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
               </>
             )}
 
+            {/* Efeito Exclusivo Card Meia-Noite & Ouro: Feixe de Luz do Sol Reativo ao Movimento 3D */}
+            {isMidnightGoldCard && (
+              <div
+                className="absolute inset-0 z-[15] overflow-hidden pointer-events-none"
+                style={prismaticMaskStyle}
+              >
+                <div
+                  className="absolute inset-0 midnight-sunbeam-rays"
+                  style={{
+                    opacity: isHolding ? 0.95 : isInteracting ? 0.72 : 0,
+                  }}
+                />
+                <div
+                  className="absolute inset-0 midnight-sunbeam-flare"
+                  style={{
+                    opacity: isHolding ? 0.85 : isInteracting ? 0.62 : 0,
+                  }}
+                />
+              </div>
+            )}
+
             {/* UPPER SECTION EA FC: Coluna Esquerda (OVR + Posição + Bandeira/Clube) + Retrato à Direita */}
             <motion.div
               layout
               className="relative z-10 grid grid-cols-12 items-center gap-2 pt-1 pb-2 md:pb-3"
             >
               {/* Coluna Esquerda Estilo FUT */}
-              <div className="col-span-4 flex flex-col items-center text-center border-r border-white/15 pr-2 space-y-1 md:space-y-1.5">
+              <div
+                className={`col-span-4 flex flex-col items-center text-center border-r pr-2 space-y-1 md:space-y-1.5 ${
+                  isLightCard ? 'border-slate-900/20' : 'border-white/15'
+                }`}
+              >
                 <span
                   className={`font-display font-black ${isMobileExpanded ? 'text-4xl' : 'text-3xl'
-                    } md:text-5xl leading-none tracking-tighter drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)] ${theme.accentText}`}
+                    } md:text-5xl leading-none tracking-tighter ${
+                    isPrismaticDiamondCard
+                      ? 'prismatic-ovr-gradient'
+                      : isLightCard
+                        ? `drop-shadow-[0_1px_2px_rgba(255,255,255,0.8)] ${theme.accentText}`
+                        : `drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)] ${theme.accentText}`
+                  }`}
                 >
                   {player.ovr > 0 ? player.ovr : '—'}
                 </span>
-                <span className="font-display font-extrabold text-xs md:text-sm tracking-widest text-white uppercase">
+                <span
+                  className={`font-display font-extrabold text-xs md:text-sm tracking-widest uppercase ${
+                    isLightCard ? 'text-slate-800' : 'text-white'
+                  }`}
+                >
                   {posCode}
                 </span>
 
-                <div className="w-7 md:w-8 h-[1px] bg-white/20 my-0.5" />
+                <div
+                  className={`w-7 md:w-8 h-[1px] my-0.5 ${
+                    isLightCard ? 'bg-slate-900/25' : 'bg-white/20'
+                  }`}
+                />
 
                 {/* Bandeira Brasil + Emblema Sport Maker */}
                 <div className="flex flex-col items-center gap-1 md:gap-1.5">

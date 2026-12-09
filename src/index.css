@@ -354,3 +354,143 @@
   mix-blend-mode: soft-light;
   transition: opacity 0.25s ease;
 }
+
+/* ============================================================================
+   CARD PRISMÁTICO (HOLO DIAMOND): GRADIENTE CONTÍNUO NO OVR & CONTORNO HORÁRIO
+   ============================================================================ */
+@keyframes prismaticOvrFlow {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 100% 100%;
+  }
+}
+
+.prismatic-ovr-gradient {
+  display: inline-block;
+  padding: 0.06em 0.12em;
+  margin: -0.06em -0.12em;
+  line-height: 1.12;
+  background-image: linear-gradient(
+    135deg,
+    #06b6d4 0%,
+    #38bdf8 14%,
+    #3b82f6 28%,
+    #6366f1 42%,
+    #a855f7 56%,
+    #e879f9 70%,
+    #6366f1 85%,
+    #06b6d4 100%
+  );
+  background-size: 300% 300%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: prismaticOvrFlow 3s ease-in-out infinite alternate;
+  filter: drop-shadow(0 2px 6px rgba(139, 92, 246, 0.38));
+}
+
+@keyframes prismaticClockwiseSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.prismatic-clockwise-conic {
+  background: conic-gradient(
+    from 0deg,
+    #22d3ee 0deg,
+    #38bdf8 72deg,
+    #3b82f6 144deg,
+    #6366f1 216deg,
+    #a855f7 288deg,
+    #e879f9 330deg,
+    #22d3ee 360deg
+  );
+  animation: prismaticClockwiseSpin 3.6s linear infinite;
+  will-change: transform;
+}
+
+.prismatic-clockwise-conic-blue {
+  background: conic-gradient(
+    from 0deg,
+    #0c4a6e 0deg,
+    #1d4ed8 70deg,
+    #2563eb 135deg,
+    #38bdf8 195deg,
+    #bae6fd 235deg,
+    #3b82f6 295deg,
+    #0c4a6e 360deg
+  );
+  animation: prismaticClockwiseSpin 3.6s linear infinite;
+  will-change: transform;
+}
+
+.prismatic-clockwise-conic-fire {
+  background: conic-gradient(
+    from 0deg,
+    #7c2d12 0deg,
+    #dc2626 55deg,
+    #ea580c 115deg,
+    #f97316 175deg,
+    #fbbf24 220deg,
+    #fef08a 248deg,
+    #f97316 290deg,
+    #dc2626 330deg,
+    #7c2d12 360deg
+  );
+  animation: prismaticClockwiseSpin 3.2s linear infinite;
+  will-change: transform;
+}
+
+/* ============================================================================
+   CARD MEIA-NOITE & OURO: FEIXE DE LUZ DO SOL REATIVO AO MOVIMENTO 3D
+   ============================================================================ */
+.midnight-sunbeam-rays {
+  background:
+    radial-gradient(
+      circle at var(--holo-x, 86%) var(--holo-y, 14%),
+      rgba(255, 251, 235, 0.58) 0%,
+      rgba(253, 224, 71, 0.32) 18%,
+      rgba(249, 115, 22, 0.14) 40%,
+      transparent 68%
+    ),
+    conic-gradient(
+      from 198deg at var(--holo-x, 90%) var(--holo-y, 10%),
+      transparent 0deg,
+      rgba(253, 224, 71, 0.2) 10deg,
+      transparent 20deg,
+      rgba(254, 240, 138, 0.38) 31deg,
+      rgba(255, 251, 235, 0.46) 36deg,
+      rgba(245, 158, 11, 0.24) 43deg,
+      transparent 54deg,
+      rgba(253, 224, 71, 0.22) 64deg,
+      transparent 78deg
+    );
+  mix-blend-mode: screen;
+  filter: blur(2px);
+  transition: opacity 0.28s ease;
+}
+
+.midnight-sunbeam-flare {
+  background-image: linear-gradient(
+    125deg,
+    transparent 34%,
+    rgba(249, 115, 22, 0.16) 42%,
+    rgba(254, 240, 138, 0.44) 48%,
+    rgba(255, 251, 235, 0.62) 50%,
+    rgba(254, 240, 138, 0.44) 52%,
+    rgba(249, 115, 22, 0.16) 58%,
+    transparent 66%
+  );
+  background-size: 260% 260%;
+  background-position: var(--holo-bg-x, 50%) var(--holo-bg-y, 50%);
+  mix-blend-mode: screen;
+  filter: blur(4px);
+  transition: opacity 0.28s ease;
+}
