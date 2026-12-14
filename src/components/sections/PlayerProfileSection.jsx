@@ -6,9 +6,9 @@ import PlayerCard from '../cards/PlayerCard';
 import VariableProximity from '../ui/VariableProximity';
 
 const PRO_THEMES = CARD_THEMES.filter((t) => t.isPremium);
-const FUTURE_STARS_INDEX = Math.max(
+const FOUNDER_PRO_INDEX = Math.max(
   0,
-  PRO_THEMES.findIndex((t) => t.id === 'card-future-stars-pro')
+  PRO_THEMES.findIndex((t) => t.id === 'card-sportmaker-founder-pro')
 );
 
 const HERO_PRO_PLAYER_BASE = {
@@ -36,7 +36,7 @@ const HERO_PRO_PLAYER_BASE = {
 export default function PlayerProfileSection() {
   const titleRef = useRef(null);
   const navigate = useNavigate();
-  const [activeThemeIndex, setActiveThemeIndex] = useState(FUTURE_STARS_INDEX);
+  const [activeThemeIndex, setActiveThemeIndex] = useState(FOUNDER_PRO_INDEX);
 
   const currentTheme = PRO_THEMES[activeThemeIndex] || PRO_THEMES[0];
   const showcasePlayer = HERO_PRO_PLAYER_BASE;

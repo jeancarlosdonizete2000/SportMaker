@@ -33,6 +33,14 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
       case 'card-bronze-pro':
       case 'card-midnight-gold-pro':
         return { hasGlow: false };
+      case 'card-sportmaker-founder-pro':
+        return {
+          hasGlow: true,
+          singleBeamOnly: true,
+          holoClass: '',
+          beamsClass: 'prismatic-sportmaker-founder-beam',
+          auraGradient: 'from-neon/35 via-emerald-400/20 to-amber-300/25',
+        };
       case 'card-ouro-pro':
       case 'card-totw-black-gold-pro':
       case 'card-icon-pro':

@@ -1125,6 +1125,14 @@ app.post('/api/subscription/confirm-payment', async (req, res) => {
       });
     }
 
+    const currentUser = await User.findById(decoded.sub);
+    if (!currentUser) {
+      return res.status(404).json({ message: 'Usuário não encontrado.' });
+    }
+
+    const freeThemeIds = new Set(['', 'neon-lime', 'emerald-pro', 'silver-slate']);
+    const shouldAutoEquipFounderCard = freeThemeIds.has(String(currentUser.cardThemeId || ''));
+
     const updatedUser = await User.findByIdAndUpdate(
       decoded.sub,
       {
@@ -1133,6 +1141,9 @@ app.post('/api/subscription/confirm-payment', async (req, res) => {
         proStatus: 'active',
         proActivatedAt: new Date(),
         proTransactionId: transactionCode,
+        ...(shouldAutoEquipFounderCard
+          ? { cardThemeId: 'card-sportmaker-founder-pro' }
+          : {}),
       },
       { new: true }
     );

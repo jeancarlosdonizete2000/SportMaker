@@ -334,6 +334,20 @@
       transparent 78%);
 }
 
+.prismatic-sportmaker-founder-beam {
+  background-image: linear-gradient(125deg,
+      transparent 37%,
+      rgba(16, 185, 129, 0.16) 43%,
+      rgba(204, 255, 0, 0.48) 47.5%,
+      rgba(255, 255, 255, 0.78) 50%,
+      rgba(204, 255, 0, 0.42) 52.5%,
+      rgba(16, 185, 129, 0.14) 57%,
+      transparent 63%);
+  background-size: 260% 260%;
+  background-position: var(--holo-bg-x, 50%) var(--holo-bg-y, 50%);
+  mix-blend-mode: screen;
+}
+
 .prismatic-single-white-beam {
   background-image: linear-gradient(125deg,
       transparent 40%,
