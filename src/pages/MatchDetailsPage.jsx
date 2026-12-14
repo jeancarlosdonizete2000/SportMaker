@@ -1112,7 +1112,7 @@ export default function MatchDetailsPage({
 
                     {/* MOBILE: Player Card logo abaixo do título "Craque Oficial da Partida (MVP)" */}
                     {mvpCardPlayer && (
-                      <div className="lg:hidden flex justify-center pt-1">
+                      <div className="lg:hidden w-full flex justify-center pt-1">
                         <PlayerCard
                           player={mvpCardPlayer}
                           theme={mvpTheme}
@@ -1165,7 +1165,7 @@ export default function MatchDetailsPage({
 
                   {/* DESKTOP: Player Card Real do Craque da Partida à direita */}
                   {mvpCardPlayer && (
-                    <div className="hidden lg:flex shrink-0 justify-center">
+                    <div className="hidden lg:flex w-[380px] xl:w-[400px] shrink-0 justify-center">
                       <PlayerCard
                         player={mvpCardPlayer}
                         theme={mvpTheme}
