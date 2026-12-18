@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ownerService } from '../services/ownerService';
+import { TeamDetailsSkeleton } from '../components/ui/SkeletonLoaders';
 
 const EMBLEM_ICONS = [
   { id: 'shield', label: 'Escudo', Icon: Shield },
@@ -230,12 +231,7 @@ export default function TeamDetailsPage() {
   };
 
   if (loading) {
-    return (
-      <div className="py-20 text-center space-y-3">
-        <div className="w-10 h-10 rounded-full border-2 border-neon border-t-transparent animate-spin mx-auto" />
-        <p className="text-xs font-bold text-slate-400">Carregando detalhes do time...</p>
-      </div>
-    );
+    return <TeamDetailsSkeleton />;
   }
 
   if (error && !team) {

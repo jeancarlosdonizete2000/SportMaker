@@ -9,6 +9,91 @@ export function SkeletonBox({ className = '' }) {
 }
 
 /**
+ * Skeleton fiel à estrutura da página de detalhes do time (TeamDetailsPage)
+ */
+export function TeamDetailsSkeleton() {
+  return (
+    <div className="space-y-6 pb-12 animate-fade-in">
+      {/* Top Bar: Voltar + Ações */}
+      <div className="flex items-center justify-between gap-3">
+        <SkeletonBox className="h-10 w-10 sm:w-40 rounded-xl" />
+        <div className="flex items-center gap-2">
+          <SkeletonBox className="h-10 w-28 rounded-xl" />
+          <SkeletonBox className="h-10 w-28 rounded-xl" />
+        </div>
+      </div>
+
+      {/* Team Hero Card */}
+      <div className="glass-card rounded-3xl p-6 sm:p-8 border border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+          <SkeletonBox className="w-20 h-20 sm:w-24 sm:h-24 rounded-t-2xl rounded-b-[45%] shrink-0" />
+          <div className="flex-1 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <SkeletonBox className="h-5 w-16 rounded-lg" />
+              <SkeletonBox className="h-5 w-28 rounded-lg" />
+              <SkeletonBox className="h-5 w-32 rounded-lg" />
+            </div>
+            <SkeletonBox className="h-8 sm:h-9 w-60 max-w-full" />
+            <SkeletonBox className="h-4 w-40" />
+          </div>
+        </div>
+
+        {/* Stats Row (3 colunas) */}
+        <div className="grid grid-cols-3 gap-3 mt-6 pt-5 border-t border-white/10">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-col items-center gap-1.5"
+            >
+              <SkeletonBox className="h-7 w-10" />
+              <SkeletonBox className="h-3 w-16" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Elenco do Time */}
+      <div className="glass-card rounded-3xl p-6 border border-white/10 space-y-4">
+        <SkeletonBox className="h-6 w-48" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="p-3.5 rounded-2xl bg-dark-950/80 border border-white/10 flex items-center gap-3"
+            >
+              <SkeletonBox className="w-11 h-11 rounded-xl shrink-0" />
+              <div className="flex-1 space-y-2">
+                <SkeletonBox className="h-4 w-32" />
+                <SkeletonBox className="h-3 w-24" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Partidas Disputadas */}
+      <div className="glass-card rounded-3xl p-6 border border-white/10 space-y-4">
+        <SkeletonBox className="h-6 w-52" />
+        <div className="space-y-2.5">
+          {[1, 2].map((i) => (
+            <div
+              key={i}
+              className="p-4 rounded-2xl bg-dark-950/80 border border-white/10 space-y-2"
+            >
+              <SkeletonBox className="h-4 w-56 max-w-full" />
+              <div className="flex items-center gap-3">
+                <SkeletonBox className="h-3 w-28" />
+                <SkeletonBox className="h-3 w-20" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Skeleton para transições de abas no painel (Suspense fallback)
  */
 export function TabPageSkeleton() {

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { User } from 'lucide-react';
 import { motion, AnimatePresence, useMotionValue, useSpring } from 'motion/react';
 
@@ -14,6 +14,29 @@ function extractShortPosition(role = '') {
   return 'ATA';
 }
 
+const SAPPHIRE_SNOWFLAKES_BACK = [
+  { id: 'sb1', left: 12, size: 2.5, dur: 6.2, delay: -0.8, drift: 10, blur: 0.6, alpha: 0.55 },
+  { id: 'sb2', left: 22, size: 3.0, dur: 7.1, delay: -3.4, drift: -12, blur: 0.8, alpha: 0.5 },
+  { id: 'sb3', left: 33, size: 2.2, dur: 5.8, delay: -1.9, drift: 9, blur: 0.5, alpha: 0.5 },
+  { id: 'sb4', left: 44, size: 3.2, dur: 6.8, delay: -4.7, drift: -10, blur: 0.8, alpha: 0.55 },
+  { id: 'sb5', left: 55, size: 2.4, dur: 6.0, delay: -2.5, drift: 11, blur: 0.6, alpha: 0.48 },
+  { id: 'sb6', left: 66, size: 2.8, dur: 7.4, delay: -5.2, drift: -9, blur: 0.7, alpha: 0.52 },
+  { id: 'sb7', left: 76, size: 2.2, dur: 5.9, delay: -1.1, drift: 10, blur: 0.5, alpha: 0.5 },
+  { id: 'sb8', left: 86, size: 3.0, dur: 6.6, delay: -3.9, drift: -11, blur: 0.8, alpha: 0.55 },
+];
+
+const SAPPHIRE_SNOWFLAKES_FRONT = [
+  { id: 'sf1', left: 16, size: 4.2, dur: 4.8, delay: -1.4, drift: 14, blur: 0, alpha: 0.88 },
+  { id: 'sf2', left: 28, size: 3.6, dur: 5.4, delay: -4.1, drift: -13, blur: 0, alpha: 0.82 },
+  { id: 'sf3', left: 39, size: 4.8, dur: 4.5, delay: -2.7, drift: 15, blur: 0.3, alpha: 0.9 },
+  { id: 'sf4', left: 50, size: 3.8, dur: 5.2, delay: -0.5, drift: -14, blur: 0, alpha: 0.85 },
+  { id: 'sf5', left: 61, size: 4.5, dur: 4.9, delay: -3.3, drift: 12, blur: 0.2, alpha: 0.88 },
+  { id: 'sf6', left: 72, size: 3.5, dur: 5.6, delay: -2.0, drift: -15, blur: 0, alpha: 0.8 },
+  { id: 'sf7', left: 83, size: 4.4, dur: 4.7, delay: -4.4, drift: 11, blur: 0.2, alpha: 0.86 },
+  { id: 'sf8', left: 24, size: 3.2, dur: 5.1, delay: -2.9, drift: 9, blur: 0, alpha: 0.76 },
+  { id: 'sf9', left: 68, size: 3.4, dur: 5.3, delay: -0.9, drift: -10, blur: 0, alpha: 0.78 },
+];
+
 export default function PlayerCard({ player, theme, customTag, alwaysExpanded = false }) {
   const [isMobileExpandedState, setIsMobileExpandedState] = useState(alwaysExpanded);
   const isMobileExpanded = alwaysExpanded || isMobileExpandedState;
@@ -23,6 +46,7 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
 
   const cardSurfaceRef = useRef(null);
   const pointerStartRef = useRef({ x: 0, y: 0, time: 0, dragged: false });
+  const isTouchHoldingRef = useRef(false);
 
   const isProCard = Boolean(theme?.isPremium);
 
@@ -42,6 +66,7 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
           auraGradient: 'from-neon/35 via-emerald-400/20 to-amber-300/25',
         };
       case 'card-ouro-pro':
+      case 'card-prata-pro':
       case 'card-totw-black-gold-pro':
       case 'card-icon-pro':
       case 'card-fut-red-pro':
@@ -107,12 +132,54 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
     [isProCard, rawRotateX, rawRotateY]
   );
 
+  const unlockPageScroll = useCallback(() => {
+    if (!isTouchHoldingRef.current) return;
+    isTouchHoldingRef.current = false;
+    document.body.style.overflow = '';
+    document.documentElement.style.overscrollBehavior = '';
+  }, []);
+
+  const lockPageScroll = useCallback(() => {
+    if (isTouchHoldingRef.current) return;
+    isTouchHoldingRef.current = true;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overscrollBehavior = 'none';
+  }, []);
+
+  // Bloqueia touchmove não-passivo na superfície do card PRO para impedir scroll/pull-to-refresh durante o tilt 3D no mobile
+  useEffect(() => {
+    const el = cardSurfaceRef.current;
+    if (!el || !isProCard) return undefined;
+
+    const handleTouchMove = (ev) => {
+      if (isTouchHoldingRef.current || ev.cancelable) {
+        ev.preventDefault();
+      }
+    };
+
+    const handleTouchEnd = () => {
+      unlockPageScroll();
+    };
+
+    el.addEventListener('touchmove', handleTouchMove, { passive: false });
+    window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+
+    return () => {
+      el.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('touchcancel', handleTouchEnd);
+      unlockPageScroll();
+    };
+  }, [isProCard, unlockPageScroll]);
+
   const resetPrismatic = useCallback(() => {
+    unlockPageScroll();
     rawRotateX.set(0);
     rawRotateY.set(0);
     setIsInteracting(false);
     setIsHolding(false);
-  }, [rawRotateX, rawRotateY]);
+  }, [rawRotateX, rawRotateY, unlockPageScroll]);
 
   const handlePointerDown = (e) => {
     pointerStartRef.current = {
@@ -122,6 +189,14 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
       dragged: false,
     };
     if (isProCard) {
+      if (e.pointerType !== 'mouse') {
+        lockPageScroll();
+        try {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        } catch {
+          // ignore if pointer capture unsupported
+        }
+      }
       setIsHolding(true);
       setIsInteracting(true);
       updatePrismaticPosition(e.clientX, e.clientY, true);
@@ -142,7 +217,17 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e) => {
+    if (e?.pointerType && e.pointerType !== 'mouse') {
+      try {
+        e.currentTarget.releasePointerCapture?.(e.pointerId);
+      } catch {
+        // ignore
+      }
+      resetPrismatic();
+      return;
+    }
+    unlockPageScroll();
     if (isHolding) {
       setIsHolding(false);
     }
@@ -172,13 +257,20 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
   const isPrismaticDiamondCard = theme?.id === 'card-holo-diamond-pro';
   const isFutureStarsCard = theme?.id === 'card-future-stars-pro';
   const isMidnightGoldCard = theme?.id === 'card-midnight-gold-pro';
+  const isSapphireChromeCard = theme?.id === 'card-sapphire-chrome-pro';
+  const isSportMakerFounderCard = theme?.id === 'card-sportmaker-founder-pro';
   const hasClockwiseOutline =
-    isPrismaticDiamondCard || isFutureStarsCard || isMidnightGoldCard;
-  const clockwiseConicClass = isFutureStarsCard
-    ? 'prismatic-clockwise-conic-blue'
-    : isMidnightGoldCard
-      ? 'prismatic-clockwise-conic-fire'
-      : 'prismatic-clockwise-conic';
+    isPrismaticDiamondCard ||
+    isFutureStarsCard ||
+    isMidnightGoldCard ||
+    isSportMakerFounderCard;
+  const clockwiseConicClass = isSportMakerFounderCard
+    ? 'sm-green-fire-conic'
+    : isFutureStarsCard
+      ? 'prismatic-clockwise-conic-blue'
+      : isMidnightGoldCard
+        ? 'prismatic-clockwise-conic-fire'
+        : 'prismatic-clockwise-conic';
   const isGold = effect === 'gold';
   const isLightning = effect === 'lightning';
   const isFire = effect === 'fire';
@@ -230,20 +322,16 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
         <h3 className="font-display font-black text-xl sm:text-2xl uppercase tracking-wider text-white truncate px-2 drop-shadow">
           {player.nickname ? player.nickname : player.name}
         </h3>
-        <p className="text-[8px] font-bold uppercase tracking-widest text-slate-300 truncate px-2">
-          {player.nickname ? `${player.name} • ` : ''}
-          {player.role}
-        </p>
       </div>
 
       {/* GRADE DE 6 ATRIBUTOS EM 2 COLUNAS (PAC, SHO, PAS | DRI/DEF, PHY, FPL) */}
       <div
-        className={`relative z-10 grid grid-cols-2 gap-4 py-1.5 px-2 border-b ${
+        className={`relative z-10 max-w-[80%] mx-auto grid grid-cols-2 gap-3 py-1.5 px-3 border-b ${
           isLightCard ? 'border-slate-900/20' : 'border-white/15'
         }`}
       >
         <div
-          className={`space-y-0.5 border-r pr-3 ${
+          className={`space-y-0.5 border-r pr-2.5 ${
             isLightCard ? 'border-slate-900/20' : 'border-white/15'
           }`}
         >
@@ -316,10 +404,19 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={resetPrismatic}
-      onPointerLeave={resetPrismatic}
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'mouse') {
+          resetPrismatic();
+        }
+      }}
+      onContextMenu={(e) => {
+        if (isProCard) e.preventDefault();
+      }}
       style={{
         perspective: 1000,
-        touchAction: isProCard && isHolding ? 'none' : 'pan-y',
+        touchAction: isProCard ? 'none' : 'pan-y',
+        WebkitTouchCallout: 'none',
+        WebkitUserSelect: 'none',
       }}
       transition={{ type: 'spring', stiffness: 300, damping: 26 }}
       className={`relative w-full mx-auto select-none group ${isProCard ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer md:cursor-default'
@@ -370,7 +467,60 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
           />
         )}
 
-        {/* Contorno Contínuo no Sentido Horário (Card Prismático = multicor fria | Future Stars = gradiente azul) */}
+        {/* Borda de Acúmulo de Neve & Geada — Exclusiva Card Safira Cromada PRO */}
+        {isSapphireChromeCard && prismaticMaskStyle && (
+          <>
+            {/* Filtro SVG de relevo macio para simular montinhos naturais de neve acumulada */}
+            <svg width="0" height="0" className="absolute pointer-events-none" aria-hidden="true">
+              <defs>
+                <filter id="sapphire-snow-cap-filter" x="-15%" y="-15%" width="130%" height="130%">
+                  <feTurbulence
+                    type="fractalNoise"
+                    baseFrequency="0.042 0.055"
+                    numOctaves="2"
+                    seed="11"
+                    result="snowBump"
+                  />
+                  <feDisplacementMap
+                    in="SourceGraphic"
+                    in2="snowBump"
+                    scale="5"
+                    xChannelSelector="R"
+                    yChannelSelector="G"
+                  />
+                </filter>
+              </defs>
+            </svg>
+
+            {/* Halo frio de névoa gelada ao redor da neve */}
+            <div
+              className="absolute -top-[11px] -inset-x-[6px] -bottom-[3px] z-0 overflow-hidden blur-[7px] opacity-60 pointer-events-none"
+              style={prismaticMaskStyle}
+            >
+              <div className="absolute inset-0 bg-sky-100" />
+            </div>
+
+            {/* Camada espessa de neve acumulada por gravidade no topo, ombros e abas laterais do escudo */}
+            <div
+              className="absolute -top-[9px] -inset-x-[4px] bottom-[2px] z-0 pointer-events-none drop-shadow-[0_2px_4px_rgba(186,230,253,0.75)]"
+              style={{ filter: 'url(#sapphire-snow-cap-filter)' }}
+            >
+              <div className="w-full h-full overflow-hidden" style={prismaticMaskStyle}>
+                <div className="absolute inset-0 sapphire-snow-cap-fill" />
+              </div>
+            </div>
+
+            {/* Filete fino de geada cristalina contornando toda a borda da carta */}
+            <div
+              className="absolute -inset-[2.5px] z-0 overflow-hidden pointer-events-none"
+              style={prismaticMaskStyle}
+            >
+              <div className="absolute inset-0 sapphire-frost-rim-fill" />
+            </div>
+          </>
+        )}
+
+        {/* Contorno Contínuo no Sentido Horário (Sport Maker = verde | Card Prismático = multicor fria | Future Stars = gradiente azul) */}
         {hasClockwiseOutline && prismaticMaskStyle && (
           <>
             {/* Halo suave externo acompanhando o giro horário */}
@@ -446,6 +596,45 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(251,191,36,0.32),transparent_65%)] pointer-events-none" />
                 <div className="absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-amber-200/35 to-transparent fc-shimmer-sweep pointer-events-none" />
               </>
+            )}
+
+            {/* Efeito Exclusivo Card Safira Cromada PRO: Neve Caindo (Camada de Fundo atrás do jogador) */}
+            {isSapphireChromeCard && (
+              <div
+                className="absolute inset-0 z-[5] overflow-hidden pointer-events-none"
+                style={prismaticMaskStyle}
+              >
+                {SAPPHIRE_SNOWFLAKES_BACK.map((flake) => (
+                  <span
+                    key={flake.id}
+                    className="sapphire-snow-track"
+                    style={{
+                      left: `${flake.left}%`,
+                      animationDuration: `${flake.dur}s`,
+                      animationDelay: `${flake.delay}s`,
+                      '--snow-drift': `${flake.drift}px`,
+                    }}
+                  >
+                    <span
+                      className="sapphire-snowflake"
+                      style={{
+                        width: `${flake.size}px`,
+                        height: `${flake.size}px`,
+                        opacity: flake.alpha,
+                        filter: flake.blur ? `blur(${flake.blur}px)` : undefined,
+                      }}
+                    />
+                  </span>
+                ))}
+                {/* Acúmulo suave de neve depositada na base interna do escudo */}
+                <div
+                  className="absolute inset-x-0 bottom-0 h-7 pointer-events-none"
+                  style={{
+                    background:
+                      'radial-gradient(85% 100% at 50% 105%, rgba(255,255,255,0.72) 0%, rgba(224,242,254,0.38) 48%, rgba(186,230,253,0) 100%)',
+                  }}
+                />
+              </div>
             )}
 
             {/* Efeito Exclusivo Card Meia-Noite & Ouro: Feixe de Luz do Sol Reativo ao Movimento 3D */}
@@ -601,6 +790,37 @@ export default function PlayerCard({ player, theme, customTag, alwaysExpanded = 
                 )}
               </AnimatePresence>
             </div>
+
+            {/* Efeito Exclusivo Card Safira Cromada PRO: Neve Caindo (Camada Frontal suave) */}
+            {isSapphireChromeCard && (
+              <div
+                className="absolute inset-0 z-[15] overflow-hidden pointer-events-none"
+                style={prismaticMaskStyle}
+              >
+                {SAPPHIRE_SNOWFLAKES_FRONT.map((flake) => (
+                  <span
+                    key={flake.id}
+                    className="sapphire-snow-track"
+                    style={{
+                      left: `${flake.left}%`,
+                      animationDuration: `${flake.dur}s`,
+                      animationDelay: `${flake.delay}s`,
+                      '--snow-drift': `${flake.drift}px`,
+                    }}
+                  >
+                    <span
+                      className="sapphire-snowflake"
+                      style={{
+                        width: `${flake.size}px`,
+                        height: `${flake.size}px`,
+                        opacity: flake.alpha,
+                        filter: flake.blur ? `blur(${flake.blur}px)` : undefined,
+                      }}
+                    />
+                  </span>
+                ))}
+              </div>
+            )}
 
             {/* =================================================================
                 CAMADAS PRISMÁTICAS HOLOGRÁFICAS (ATIVAS APENAS AO INTERAGIR/SEGURAR)

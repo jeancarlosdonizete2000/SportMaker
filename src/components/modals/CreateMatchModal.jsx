@@ -149,8 +149,8 @@ export default function CreateMatchModal({
                   type="button"
                   onClick={() => setMatchMode('racha')}
                   className={`py-2.5 px-3 rounded-xl text-xs font-display font-extrabold border flex items-center justify-center gap-1.5 transition-all ${matchMode === 'racha'
-                      ? 'bg-neon text-dark-950 border-neon shadow-neon'
-                      : 'bg-white/5 text-slate-300 border-white/10 hover:border-white/25'
+                    ? 'bg-neon text-dark-950 border-neon shadow-neon'
+                    : 'bg-white/5 text-slate-300 border-white/10 hover:border-white/25'
                     }`}
                 >
                   <Users className="w-4 h-4" />
@@ -160,8 +160,8 @@ export default function CreateMatchModal({
                   type="button"
                   onClick={() => setMatchMode('team_vs_team')}
                   className={`py-2.5 px-3 rounded-xl text-xs font-display font-extrabold border flex items-center justify-center gap-1.5 transition-all ${matchMode === 'team_vs_team'
-                      ? 'bg-neon text-dark-950 border-neon shadow-neon'
-                      : 'bg-white/5 text-slate-300 border-white/10 hover:border-white/25'
+                    ? 'bg-neon text-dark-950 border-neon shadow-neon'
+                    : 'bg-white/5 text-slate-300 border-white/10 hover:border-white/25'
                     }`}
                 >
                   <Swords className="w-4 h-4" />
@@ -194,8 +194,8 @@ export default function CreateMatchModal({
                       type="button"
                       onClick={() => setChallengeType('open')}
                       className={`py-2 px-2.5 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1.5 transition-all ${challengeType === 'open'
-                          ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
-                          : 'bg-white/5 border-white/10 text-slate-400'
+                        ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
+                        : 'bg-white/5 border-white/10 text-slate-400'
                         }`}
                     >
                       <Globe className="w-3.5 h-3.5" />
@@ -205,8 +205,8 @@ export default function CreateMatchModal({
                       type="button"
                       onClick={() => setChallengeType('direct')}
                       className={`py-2 px-2.5 rounded-xl text-[11px] font-bold border flex items-center justify-center gap-1.5 transition-all ${challengeType === 'direct'
-                          ? 'bg-amber-400/20 border-amber-400/50 text-amber-300'
-                          : 'bg-white/5 border-white/10 text-slate-400'
+                        ? 'bg-amber-400/20 border-amber-400/50 text-amber-300'
+                        : 'bg-white/5 border-white/10 text-slate-400'
                         }`}
                     >
                       <Shield className="w-3.5 h-3.5" />
