@@ -12,6 +12,10 @@ export default function ArenaMenuPage({ arenas = [] }) {
   const [selectedCategory, setSelectedCategory] = useState('Todos');
 
   useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [arenaId]);
+
+  useEffect(() => {
     if (!arenas || arenas.length === 0) {
       ownerService
         .getPublicArenas()
@@ -143,6 +147,8 @@ export default function ArenaMenuPage({ arenas = [] }) {
                     <img
                       src={item.image}
                       alt={item.name}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                   ) : (

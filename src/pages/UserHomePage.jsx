@@ -56,11 +56,11 @@ export default function UserHomePage({
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [mobileSettingsDrawerOpen, setMobileSettingsDrawerOpen] = useState(false);
-  const [mobileHeaderVisible, setMobileHeaderVisible] = useState(true);
   const [expandingArena, setExpandingArena] = useState(null);
   const lastScrollYRef = useRef(0);
   const expandTimersRef = useRef([]);
   const mainContentRef = useRef(null);
+  const mobileHeaderRef = useRef(null);
 
   useEffect(() => {
     return () => {
@@ -117,28 +117,42 @@ export default function UserHomePage({
     setMobileSearchOpen(false);
   }, [location.pathname]);
 
-  // Esconde a header mobile ao rolar para baixo e mostra ao rolar para cima
+  // Esconde a header mobile ao rolar para baixo e mostra ao rolar para cima (manipulação direta via ref — ZERO re-renders no scroll)
   useEffect(() => {
-    const handleScroll = () => {
-      const currentY = window.scrollY || 0;
-      if (mobileSearchOpen || currentY <= 24) {
-        setMobileHeaderVisible(true);
-        lastScrollYRef.current = currentY;
-        return;
-      }
+    const headerEl = mobileHeaderRef.current;
+    if (!headerEl) return undefined;
+    if (mobileSearchOpen) {
+      headerEl.style.transform = 'translate3d(0, 0, 0)';
+      return undefined;
+    }
 
-      const delta = currentY - lastScrollYRef.current;
-      if (delta > 8) {
-        setMobileHeaderVisible(false);
-        lastScrollYRef.current = currentY;
-      } else if (delta < -8) {
-        setMobileHeaderVisible(true);
-        lastScrollYRef.current = currentY;
-      }
+    let rafId = 0;
+    const handleScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const currentY = window.scrollY || 0;
+        if (currentY <= 24) {
+          headerEl.style.transform = 'translate3d(0, 0, 0)';
+          lastScrollYRef.current = currentY;
+          return;
+        }
+        const delta = currentY - lastScrollYRef.current;
+        if (delta > 10) {
+          headerEl.style.transform = 'translate3d(0, -100%, 0)';
+          lastScrollYRef.current = currentY;
+        } else if (delta < -10) {
+          headerEl.style.transform = 'translate3d(0, 0, 0)';
+          lastScrollYRef.current = currentY;
+        }
+      });
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, [mobileSearchOpen]);
   const [userLocation, setUserLocation] = useState(
     () => user?.userLocation?.label ? user.userLocation : locationService.getStoredLocation()
@@ -822,9 +836,8 @@ export default function UserHomePage({
 
       {/* Mobile-Only Compact Top Header */}
       <header
-        className={`md:hidden sticky top-0 z-40 border-b border-white/10 bg-dark-950/90 backdrop-blur-xl transition-transform duration-300 ease-out ${
-          mobileHeaderVisible || mobileSearchOpen ? 'translate-y-0' : '-translate-y-full'
-        }`}
+        ref={mobileHeaderRef}
+        className="md:hidden sticky top-0 z-40 border-b border-white/10 bg-dark-950/90 backdrop-blur-lg transition-transform duration-300 ease-out will-change-transform"
       >
         <div className="px-4 h-16 grid grid-cols-3 items-center">
           {/* Esquerda: Sinal de + em Minhas Partidas e Lobbies, Lupa nas demais abas (ocultada em Meu Perfil) */}
@@ -1201,22 +1214,36 @@ export default function UserHomePage({
               className="fixed z-[35] bg-dark-950/90 backdrop-blur-md pointer-events-none"
             />
             <motion.div
-              initial={{
-                top: expandingArena.rect.top,
-                left: expandingArena.rect.left,
-                width: expandingArena.rect.width,
-                height: expandingArena.rect.height,
-                borderRadius: 24,
-              }}
-              animate={{
+              style={{
                 top: expandingArena.targetRect?.top ?? 0,
                 left: expandingArena.targetRect?.left ?? 0,
                 width: expandingArena.targetRect?.width ?? '100vw',
                 height: expandingArena.targetRect?.height ?? '100vh',
-                borderRadius: 0,
+                transformOrigin: '0 0',
+                willChange: 'transform, opacity',
+              }}
+              initial={{
+                x: expandingArena.rect.left - (expandingArena.targetRect?.left ?? 0),
+                y: expandingArena.rect.top - (expandingArena.targetRect?.top ?? 0),
+                scaleX: Math.max(
+                  0.1,
+                  expandingArena.rect.width / (expandingArena.targetRect?.width || 1)
+                ),
+                scaleY: Math.max(
+                  0.1,
+                  expandingArena.rect.height / (expandingArena.targetRect?.height || 1)
+                ),
+                opacity: 0.92,
+              }}
+              animate={{
+                x: 0,
+                y: 0,
+                scaleX: 1,
+                scaleY: 1,
+                opacity: 1,
               }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
               className="fixed z-[36] overflow-hidden bg-dark-950 pointer-events-none"
             >
               <div className="w-full px-4 sm:px-6 lg:px-8 pt-3 md:pt-8 space-y-8">

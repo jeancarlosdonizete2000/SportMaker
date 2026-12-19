@@ -7,9 +7,15 @@ export default function TeamMatchesSection({ onCreateTeamClick }) {
       id="times"
       className="py-20 sm:py-28 relative overflow-hidden border-t border-white/5"
     >
-      {/* Ambient Glow */}
-      <div className="pointer-events-none absolute -top-24 right-0 w-96 h-96 bg-neon/10 blur-[140px] rounded-full" />
-      <div className="pointer-events-none absolute -bottom-24 left-0 w-80 h-80 bg-amber-400/10 blur-[130px] rounded-full" />
+      {/* Ambient Glow (radial-gradient puro — zero custo de blur na GPU) */}
+      <div
+        className="pointer-events-none absolute -top-24 right-0 w-[420px] h-[420px] rounded-full"
+        style={{ background: 'radial-gradient(circle, rgba(204,255,0,0.10) 0%, transparent 70%)' }}
+      />
+      <div
+        className="pointer-events-none absolute -bottom-24 left-0 w-[380px] h-[380px] rounded-full"
+        style={{ background: 'radial-gradient(circle, rgba(251,191,36,0.09) 0%, transparent 70%)' }}
+      />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">

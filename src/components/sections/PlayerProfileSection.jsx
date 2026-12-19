@@ -46,9 +46,15 @@ export default function PlayerProfileSection() {
       id="perfil-gamer"
       className="py-16 sm:py-24 bg-gradient-to-b from-dark-900/90 via-dark-950 to-dark-900/90 border-y border-white/10 relative z-10 overflow-hidden"
     >
-      {/* Ambient Neon Glow */}
-      <div className="absolute -top-32 right-0 w-96 h-96 bg-fuchsia-500/15 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute -bottom-32 left-0 w-96 h-96 bg-neon/10 blur-[120px] rounded-full pointer-events-none" />
+      {/* Ambient Neon Glow (radial-gradient puro — zero custo de blur na GPU) */}
+      <div
+        className="absolute -top-32 right-0 w-[420px] h-[420px] rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(217,70,239,0.14) 0%, transparent 70%)' }}
+      />
+      <div
+        className="absolute -bottom-32 left-0 w-[420px] h-[420px] rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(204,255,0,0.10) 0%, transparent 70%)' }}
+      />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">

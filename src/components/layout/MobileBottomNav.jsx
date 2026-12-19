@@ -37,25 +37,33 @@ export default function MobileBottomNav({
   }, []);
 
   useEffect(() => {
+    let rafId = 0;
     const handleScroll = () => {
-      const currentY = window.scrollY || 0;
-      if (currentY <= 24) {
-        setIsCompact(false);
-        lastScrollYRef.current = currentY;
-        return;
-      }
-      const delta = currentY - lastScrollYRef.current;
-      if (delta > 8) {
-        setIsCompact(true);
-        lastScrollYRef.current = currentY;
-      } else if (delta < -8) {
-        setIsCompact(false);
-        lastScrollYRef.current = currentY;
-      }
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const currentY = window.scrollY || 0;
+        if (currentY <= 24) {
+          setIsCompact(false);
+          lastScrollYRef.current = currentY;
+          return;
+        }
+        const delta = currentY - lastScrollYRef.current;
+        if (delta > 10) {
+          setIsCompact(true);
+          lastScrollYRef.current = currentY;
+        } else if (delta < -10) {
+          setIsCompact(false);
+          lastScrollYRef.current = currentY;
+        }
+      });
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const navItems = [
@@ -77,13 +85,12 @@ export default function MobileBottomNav({
   return (
     <div className="md:hidden fixed bottom-3 left-0 right-0 z-40 px-3 pointer-events-none flex justify-center">
       <motion.nav
-        layout
         animate={{
           y: isCompact ? 4 : 0,
           scale: navPulse ? baseScale * 1.035 : baseScale,
         }}
         transition={{ type: 'spring', stiffness: 440, damping: 24 }}
-        className={`pointer-events-auto w-full bg-dark-950/55 backdrop-blur-2xl border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.55)] transition-[max-width,padding,border-radius] duration-300 ${
+        className={`pointer-events-auto w-full bg-dark-950/60 backdrop-blur-xl border border-white/15 shadow-[0_14px_36px_rgba(0,0,0,0.5)] will-change-transform transition-[max-width,padding,border-radius] duration-250 ease-out ${
           isCompact
             ? 'max-w-[280px] rounded-full px-2.5 py-1.5'
             : 'max-w-[420px] rounded-[28px] px-2 py-2'
