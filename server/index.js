@@ -463,6 +463,19 @@ const ArenaSchema = new mongoose.Schema(
         },
       ],
     },
+    menuItems: {
+      type: [
+        {
+          id: { type: String },
+          name: { type: String },
+          description: { type: String, default: '' },
+          price: { type: Number, default: 0 },
+          category: { type: String, default: 'Bebidas' },
+          image: { type: String, default: '' },
+        },
+      ],
+      default: [],
+    },
     courts: {
       type: [
         {
@@ -1740,6 +1753,7 @@ app.post('/api/owner/arenas', async (req, res) => {
         ? payload.amenities
         : ['Estacionamento', 'Vestiário', 'Bar & Bebidas', 'Wi-Fi'],
       onSiteServices: Array.isArray(payload.onSiteServices) ? payload.onSiteServices : [],
+      menuItems: Array.isArray(payload.menuItems) ? payload.menuItems : [],
       courts: Array.isArray(payload.courts) && payload.courts.length > 0
         ? payload.courts
         : [
@@ -1801,6 +1815,7 @@ app.put('/api/owner/arenas/:id', async (req, res) => {
       'gallery',
       'amenities',
       'onSiteServices',
+      'menuItems',
       'courts',
       'products',
       'slots',

@@ -355,9 +355,17 @@ export default function ArenasHomeTab({
           const availableCount = arena.slots.filter((s) => s.status === 'available').length;
 
           return (
-            <div
+            <motion.div
               key={arena.id}
-              onClick={() => onOpenArenaDetails(arena.id)}
+              whileTap={{ scale: 0.985 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                onOpenArenaDetails(arena.id, {
+                  rect: { top: r.top, left: r.left, width: r.width, height: r.height },
+                  arena,
+                });
+              }}
               className="glass-card glass-card-hover rounded-3xl overflow-hidden flex flex-col justify-between border border-white/10 cursor-pointer group"
             >
               <div>
@@ -446,7 +454,7 @@ export default function ArenasHomeTab({
                   <ChevronRight className="w-4 h-4 stroke-[2.5]" />
                 </span>
               </div>
-            </div>
+            </motion.div>
           );
         })}
       </div>

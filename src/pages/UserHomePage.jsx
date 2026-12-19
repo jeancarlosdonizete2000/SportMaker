@@ -14,7 +14,7 @@ import ArenasHomeTab from '../components/dashboard/ArenasHomeTab';
 import { getMatchViewKey } from '../components/dashboard/MyMatchesTab';
 import MobileBottomNav from '../components/layout/MobileBottomNav';
 import UserSidebar from '../components/layout/UserSidebar';
-import { TabPageSkeleton } from '../components/ui/SkeletonLoaders';
+import { TabPageSkeleton, ArenaDetailsSkeleton, SkeletonBox } from '../components/ui/SkeletonLoaders';
 
 const PublicLobbiesTab = lazy(() => import('../components/dashboard/PublicLobbiesTab'));
 const MyMatchesTab = lazy(() => import('../components/dashboard/MyMatchesTab'));
@@ -25,6 +25,7 @@ const ProSubscriptionTab = lazy(() => import('../components/dashboard/ProSubscri
 const TeamsTab = lazy(() => import('../components/dashboard/TeamsTab'));
 const AccountSettingsTab = lazy(() => import('../components/dashboard/AccountSettingsTab'));
 const ArenaDetailsPage = lazy(() => import('./ArenaDetailsPage'));
+const ArenaMenuPage = lazy(() => import('./ArenaMenuPage'));
 const MatchDetailsPage = lazy(() => import('./MatchDetailsPage'));
 const MatchEvaluationPage = lazy(() => import('./MatchEvaluationPage'));
 const TeamDetailsPage = lazy(() => import('./TeamDetailsPage'));
@@ -56,7 +57,60 @@ export default function UserHomePage({
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [mobileSettingsDrawerOpen, setMobileSettingsDrawerOpen] = useState(false);
   const [mobileHeaderVisible, setMobileHeaderVisible] = useState(true);
+  const [expandingArena, setExpandingArena] = useState(null);
   const lastScrollYRef = useRef(0);
+  const expandTimersRef = useRef([]);
+  const mainContentRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      expandTimersRef.current.forEach((t) => clearTimeout(t));
+    };
+  }, []);
+
+  const handleOpenArenaDetailsWithAnimation = (arenaId, transitionInfo) => {
+    expandTimersRef.current.forEach((t) => clearTimeout(t));
+    expandTimersRef.current = [];
+
+    if (transitionInfo?.rect && transitionInfo?.arena) {
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 800;
+      const sidebarOffset = vw >= 1024 ? 288 : vw >= 768 ? 256 : 0;
+      const topOffset = vw >= 768 ? 0 : 56;
+      const mainRect = mainContentRef.current?.getBoundingClientRect();
+
+      setExpandingArena({
+        arenaId,
+        rect: transitionInfo.rect,
+        backdropRect: {
+          top: topOffset,
+          left: sidebarOffset,
+        },
+        targetRect: {
+          top: topOffset,
+          left: mainRect ? mainRect.left : sidebarOffset,
+          width: mainRect ? mainRect.width : Math.max(320, vw - sidebarOffset),
+          height: vh - topOffset,
+        },
+        arena: transitionInfo.arena,
+      });
+
+      const navTimer = setTimeout(() => {
+        navigate(`/app/arena/${arenaId}`);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }, 280);
+
+      const clearTimer = setTimeout(() => {
+        setExpandingArena(null);
+      }, 480);
+
+      expandTimersRef.current = [navTimer, clearTimer];
+      return;
+    }
+
+    navigate(`/app/arena/${arenaId}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   useEffect(() => {
     setMobileSettingsDrawerOpen(false);
@@ -919,7 +973,10 @@ export default function UserHomePage({
 
       {/* Main Content Area shifted right on Desktop for Sidebar */}
       <main className="md:pl-64 lg:pl-72 relative z-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 md:pt-8">
+        <div
+          ref={mainContentRef}
+          className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 md:pt-8"
+        >
           <Suspense fallback={<TabLoader />}>
             <Routes>
               <Route index element={<Navigate to="arenas" replace />} />
@@ -935,22 +992,25 @@ export default function UserHomePage({
                     onSearchChange={setSearchQuery}
                     userLocation={userLocation}
                     onOpenLocationModal={() => setLocationModalOpen(true)}
-                    onOpenArenaDetails={(arenaId) => {
-                      navigate(`/app/arena/${arenaId}`);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
+                    onOpenArenaDetails={handleOpenArenaDetailsWithAnimation}
                   />
                 }
               />
               <Route
+                path="arena/:arenaId/cardapio"
+                element={<ArenaMenuPage arenas={allArenas} />}
+              />
+              <Route
                 path="arena/:arenaId"
                 element={
-                  <ArenaDetailsPage
-                    arenas={allArenas}
-                    selectedSlots={selectedSlots}
-                    onSelectSlot={handleSelectSlot}
-                    onScheduleMatch={handleOpenBooking}
-                  />
+                  <Suspense fallback={<ArenaDetailsSkeleton />}>
+                    <ArenaDetailsPage
+                      arenas={allArenas}
+                      selectedSlots={selectedSlots}
+                      onSelectSlot={handleSelectSlot}
+                      onScheduleMatch={handleOpenBooking}
+                    />
+                  </Suspense>
                 }
               />
               <Route
@@ -1122,6 +1182,95 @@ export default function UserHomePage({
           />
         )}
       </Suspense>
+
+      {/* Animação suave de expansão completa do Card da Arena (irmão do backdrop para coordenadas 100% exatas na viewport) */}
+      <AnimatePresence>
+        {expandingArena && (
+          <React.Fragment key={`expand-arena-${expandingArena.arenaId}`}>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              style={{
+                top: expandingArena.backdropRect?.top ?? 0,
+                left: expandingArena.backdropRect?.left ?? 0,
+                right: 0,
+                bottom: 0,
+              }}
+              className="fixed z-[35] bg-dark-950/90 backdrop-blur-md pointer-events-none"
+            />
+            <motion.div
+              initial={{
+                top: expandingArena.rect.top,
+                left: expandingArena.rect.left,
+                width: expandingArena.rect.width,
+                height: expandingArena.rect.height,
+                borderRadius: 24,
+              }}
+              animate={{
+                top: expandingArena.targetRect?.top ?? 0,
+                left: expandingArena.targetRect?.left ?? 0,
+                width: expandingArena.targetRect?.width ?? '100vw',
+                height: expandingArena.targetRect?.height ?? '100vh',
+                borderRadius: 0,
+              }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+              className="fixed z-[36] overflow-hidden bg-dark-950 pointer-events-none"
+            >
+              <div className="w-full px-4 sm:px-6 lg:px-8 pt-3 md:pt-8 space-y-8">
+                {/* Skeleton dos botões Voltar e Agendar Partida Agora */}
+                <div className="flex items-center justify-between gap-4">
+                  <SkeletonBox className="h-10 w-10 sm:w-44 rounded-xl" />
+                  <SkeletonBox className="h-10 w-44 sm:w-52 rounded-xl" />
+                </div>
+
+                {/* Título da Arena aparecendo suavemente acima da foto */}
+                <motion.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.24, delay: 0.04 }}
+                >
+                  <h2 className="font-display font-black text-2xl sm:text-4xl text-white truncate">
+                    {expandingArena.arena.name}
+                  </h2>
+                </motion.div>
+
+                {/* Foto 100% Full-Width expandida */}
+                <div className="relative w-full h-64 sm:h-80 lg:h-[420px] rounded-3xl overflow-hidden border border-white/15 shadow-2xl">
+                  <img
+                    src={expandingArena.arena.image}
+                    alt={expandingArena.arena.name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+
+                {/* Card de Informações com skeleton suave abaixo da foto */}
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.26, delay: 0.06 }}
+                  className="glass-card rounded-3xl p-6 sm:p-8 border border-white/15 bg-dark-900/90 space-y-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <SkeletonBox className="h-5 w-36" />
+                    <SkeletonBox className="h-9 w-48 rounded-2xl" />
+                  </div>
+                  <div className="space-y-2">
+                    <SkeletonBox className="h-3.5 w-full" />
+                    <SkeletonBox className="h-3.5 w-4/5" />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-white/10">
+                    <SkeletonBox className="h-9 w-48 max-w-full" />
+                    <SkeletonBox className="h-9 w-44 max-w-full" />
+                  </div>
+                </motion.div>
+              </div>
+            </motion.div>
+          </React.Fragment>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

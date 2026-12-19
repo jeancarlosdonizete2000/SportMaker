@@ -37,7 +37,7 @@ export default function HeroSection({
           <div className="lg:col-span-7 space-y-6 text-left">
             <h1
               ref={heroTitleRef}
-              className="font-display font-black text-4xl sm:text-6xl lg:text-[64px] leading-[1.05] tracking-tight text-white"
+              className="font-display font-black text-4xl sm:text-6xl lg:text-[64px] leading-[1.05] tracking-tight text-white [text-wrap:balance]"
             >
               <VariableProximity
                 label="ONDE TEM"
@@ -49,11 +49,11 @@ export default function HeroSection({
                 fromColor="#FFFFFF"
                 toColor="#CCFF00"
               />{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-neon via-lime-300 to-emerald-400">
+              <span className="whitespace-nowrap text-transparent bg-clip-text bg-gradient-to-r from-neon via-lime-300 to-emerald-400">
                 SPORT MAKER
               </span>{' '}
               <VariableProximity
-                label="TEM BOLA ROLANDO"
+                label={'TEM BOLA\u00A0ROLANDO'}
                 fromFontVariationSettings="'wght' 700, 'opsz' 18"
                 toFontVariationSettings="'wght' 1000, 'opsz' 40"
                 containerRef={heroTitleRef}
@@ -64,10 +64,7 @@ export default function HeroSection({
               />
             </h1>
 
-            <p className="text-slate-300 text-base sm:text-lg max-w-2xl leading-relaxed font-normal">
-              Localize arenas próximas por GPS, reserve horários vagos em segundos, adicione produtos do bar ou equipamentos, faça amizades e evolua seu{' '}
-              <span className="text-white font-semibold">Player Card</span> a cada partida.
-            </p>
+
 
             {/* Interactive Quick Search Widget (Desktop only — ocultado no mobile) */}
             <div className="hidden md:block glass-card p-3 sm:p-4 rounded-2xl border border-white/15 shadow-2xl max-w-2xl">
@@ -103,6 +100,7 @@ export default function HeroSection({
                     />
                   </div>
                 </div>
+
 
                 {/* Sport Selector */}
                 <div className="sm:col-span-4 flex items-center gap-2.5 bg-dark-950/90 border border-white/10 rounded-xl px-3.5 py-3">
@@ -174,10 +172,7 @@ export default function HeroSection({
               {/* Main Live Arena & Match Card */}
               <div className="glass-card rounded-3xl p-5 border border-white/15 shadow-2xl relative overflow-hidden">
                 <div className="flex items-center justify-between mb-4">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    GPS • A 1.2 km de você
-                  </span>
+
                   <span className="text-xs font-bold text-neon flex items-center gap-1">
                     <Sparkles className="w-3.5 h-3.5" /> Destaque Hoje
                   </span>
@@ -223,8 +218,8 @@ export default function HeroSection({
                           key={slot}
                           onClick={() => onSelectSlotForFeatured(featuredArena.id, slot)}
                           className={`py-2 rounded-xl text-xs font-bold transition-all border ${active
-                              ? 'bg-neon text-dark-950 border-neon shadow-neon'
-                              : 'bg-dark-950/80 text-slate-200 border-white/10 hover:border-neon/50'
+                            ? 'bg-neon text-dark-950 border-neon shadow-neon'
+                            : 'bg-dark-950/80 text-slate-200 border-white/10 hover:border-neon/50'
                             }`}
                         >
                           {slot}

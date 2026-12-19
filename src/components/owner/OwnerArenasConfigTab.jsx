@@ -15,6 +15,7 @@ import {
   Navigation,
   Search,
   ExternalLink,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { locationService } from '../../services/locationService';
 
@@ -53,8 +54,16 @@ export default function OwnerArenasConfigTab({
   const [amenitiesText, setAmenitiesText] = useState('');
   const [courts, setCourts] = useState([]);
   const [onSiteServices, setOnSiteServices] = useState([]);
+  const [menuItems, setMenuItems] = useState([]);
   const [products, setProducts] = useState([]);
   const [slots, setSlots] = useState([]);
+
+  // New Menu Item Mini Form (Cardápio do Espaço)
+  const [newMenuName, setNewMenuName] = useState('');
+  const [newMenuDesc, setNewMenuDesc] = useState('');
+  const [newMenuPrice, setNewMenuPrice] = useState('');
+  const [newMenuCategory, setNewMenuCategory] = useState('Bebidas');
+  const [newMenuImage, setNewMenuImage] = useState('');
 
   // New Court Mini Form
   const [newCourtName, setNewCourtName] = useState('');
@@ -165,6 +174,7 @@ export default function OwnerArenasConfigTab({
       setAmenitiesText((currentArena.amenities || []).join(', '));
       setCourts(currentArena.courts || []);
       setOnSiteServices(currentArena.onSiteServices || []);
+      setMenuItems(Array.isArray(currentArena.menuItems) ? currentArena.menuItems : []);
       setProducts(currentArena.products || []);
       setSlots(currentArena.slots || []);
     }
@@ -244,6 +254,59 @@ export default function OwnerArenasConfigTab({
 
   const handleRemoveService = (idx) => {
     setOnSiteServices((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleMenuPhotoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 640;
+      const maxH = 480;
+      let { width, height } = img;
+      if (width > maxW || height > maxH) {
+        const ratio = Math.min(maxW / width, maxH / height);
+        width = Math.round(width * ratio);
+        height = Math.round(height * ratio);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+      URL.revokeObjectURL(url);
+      setNewMenuImage(canvas.toDataURL('image/webp', 0.82));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+    if (e.target) e.target.value = '';
+  };
+
+  const handleAddMenuItem = () => {
+    if (!newMenuName.trim()) return;
+    const parsedPrice = Number(String(newMenuPrice).replace(',', '.')) || 0;
+    setMenuItems((prev) => [
+      ...prev,
+      {
+        id: `menu_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: newMenuName.trim(),
+        description: newMenuDesc.trim(),
+        price: parsedPrice,
+        category: newMenuCategory || 'Bebidas',
+        image: newMenuImage || '',
+      },
+    ]);
+    setNewMenuName('');
+    setNewMenuDesc('');
+    setNewMenuPrice('');
+    setNewMenuImage('');
+  };
+
+  const handleRemoveMenuItem = (id) => {
+    setMenuItems((prev) => prev.filter((item) => item.id !== id));
   };
 
   const handleAddProduct = () => {
@@ -356,6 +419,7 @@ export default function OwnerArenasConfigTab({
         .filter(Boolean),
       courts,
       onSiteServices,
+      menuItems,
       products,
       slots: Array.from(
         new Map((slots || []).map((s) => [s.time, s])).values()
@@ -1039,6 +1103,125 @@ export default function OwnerArenasConfigTab({
               >
                 <Plus className="w-3.5 h-3.5" /> Adicionar Serviço do Local
               </button>
+            </div>
+
+            {/* Cardápio do Espaço (Itens com Foto, Categoria e Preço) */}
+            <div className="pt-5 border-t border-white/10 space-y-4">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-neon flex items-center gap-1.5">
+                  <UtensilsCrossed className="w-4 h-4" /> Cardápio da Arena ({menuItems.length} itens)
+                </span>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Os itens cadastrados aqui aparecem quando o atleta clicar em <strong>"Ver Cardápio"</strong> na página da sua arena.
+                </p>
+              </div>
+
+              {menuItems.length > 0 && (
+                <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                  {menuItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="p-3 rounded-2xl bg-dark-950 border border-white/10 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
+                          {item.image ? (
+                            <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <UtensilsCrossed className="w-5 h-5 text-slate-500" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="text-xs font-bold text-white truncate">{item.name}</p>
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-neon/15 text-neon font-bold">
+                              {item.category}
+                            </span>
+                          </div>
+                          {item.description && (
+                            <p className="text-[11px] text-slate-400 truncate">{item.description}</p>
+                          )}
+                          <p className="text-xs font-display font-black text-emerald-400 mt-0.5">
+                            R$ {Number(item.price || 0).toFixed(2).replace('.', ',')}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveMenuItem(item.id)}
+                        className="p-1.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 shrink-0"
+                        title="Remover item do cardápio"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    value={newMenuName}
+                    onChange={(e) => setNewMenuName(e.target.value)}
+                    placeholder="Nome (Ex: Porção de Fritas)"
+                    className="sm:col-span-2 bg-dark-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={newMenuPrice}
+                    onChange={(e) => setNewMenuPrice(e.target.value)}
+                    placeholder="Preço (R$)"
+                    className="bg-dark-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <select
+                    value={newMenuCategory}
+                    onChange={(e) => setNewMenuCategory(e.target.value)}
+                    className="bg-dark-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                  >
+                    <option value="Bebidas" className="bg-dark-900">Bebidas</option>
+                    <option value="Porções & Petiscos" className="bg-dark-900">Porções & Petiscos</option>
+                    <option value="Lanches & Churrasco" className="bg-dark-900">Lanches & Churrasco</option>
+                    <option value="Combos" className="bg-dark-900">Combos</option>
+                    <option value="Outros" className="bg-dark-900">Outros</option>
+                  </select>
+
+                  <label className="bg-dark-950 hover:bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-xs text-slate-300 font-semibold cursor-pointer flex items-center justify-center gap-2 transition-all">
+                    <ImageIcon className="w-3.5 h-3.5 text-neon" />
+                    <span className="truncate">
+                      {newMenuImage ? 'Foto selecionada ✓' : 'Enviar Foto do Item'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleMenuPhotoUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                <input
+                  type="text"
+                  value={newMenuDesc}
+                  onChange={(e) => setNewMenuDesc(e.target.value)}
+                  placeholder="Descrição opcional (Ex: Acompanha cheddar e bacon crocante)"
+                  className="w-full bg-dark-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                />
+
+                <button
+                  type="button"
+                  onClick={handleAddMenuItem}
+                  className="w-full py-2.5 rounded-xl bg-neon/20 hover:bg-neon/30 border border-neon/40 text-neon text-xs font-display font-extrabold flex items-center justify-center gap-1.5 transition-all"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Adicionar Item ao Cardápio
+                </button>
+              </div>
             </div>
           </div>
 

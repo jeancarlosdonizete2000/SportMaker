@@ -9,6 +9,54 @@ export function SkeletonBox({ className = '' }) {
 }
 
 /**
+ * Skeleton fiel à estrutura da página de detalhes da arena (ArenaDetailsPage)
+ */
+export function ArenaDetailsSkeleton() {
+  return (
+    <div className="space-y-8 pb-10 animate-fade-in">
+      {/* Top Bar: Botão Voltar + Botão Agendar Partida Agora */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <SkeletonBox className="h-10 w-10 sm:w-44 rounded-xl" />
+        <SkeletonBox className="h-10 w-44 sm:w-52 rounded-xl" />
+      </div>
+
+      {/* Nome da Arena acima da foto */}
+      <SkeletonBox className="h-9 sm:h-10 w-64 max-w-full" />
+
+      {/* Foto 100% Full-Width */}
+      <SkeletonBox className="w-full h-64 sm:h-80 lg:h-[420px] rounded-3xl" />
+
+      {/* Card de Informações da Arena */}
+      <div className="glass-card rounded-3xl p-6 sm:p-8 border border-white/10 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SkeletonBox className="h-5 w-36" />
+          <SkeletonBox className="h-9 w-48 rounded-2xl" />
+        </div>
+        <div className="space-y-2">
+          <SkeletonBox className="h-3.5 w-full" />
+          <SkeletonBox className="h-3.5 w-5/6" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-white/10">
+          <div className="space-y-2">
+            <SkeletonBox className="h-3.5 w-24" />
+            <SkeletonBox className="h-3.5 w-52 max-w-full" />
+          </div>
+          <div className="space-y-2">
+            <SkeletonBox className="h-3.5 w-28" />
+            <SkeletonBox className="h-3.5 w-44 max-w-full" />
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 pt-2">
+          {[1, 2, 3, 4].map((i) => (
+            <SkeletonBox key={i} className="h-7 w-24 rounded-lg" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Skeleton fiel à estrutura da página de detalhes do time (TeamDetailsPage)
  */
 export function TeamDetailsSkeleton() {

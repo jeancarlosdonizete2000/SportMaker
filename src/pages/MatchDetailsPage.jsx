@@ -568,7 +568,12 @@ export default function MatchDetailsPage({
     : null;
 
   return (
-    <div className="space-y-8 pb-12">
+    <motion.div
+      initial={{ y: 72 }}
+      animate={{ y: 0 }}
+      transition={{ type: 'spring', stiffness: 260, damping: 28, mass: 0.9 }}
+      className="space-y-8 pb-12"
+    >
       {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
@@ -1681,6 +1686,6 @@ export default function MatchDetailsPage({
           </div>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }

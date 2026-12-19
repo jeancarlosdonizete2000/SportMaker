@@ -1,7 +1,10 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   MapPin,
   Star,
   ShieldCheck,
@@ -115,11 +118,10 @@ function FiveStarsDisplay({ rating }) {
       {[1, 2, 3, 4, 5].map((idx) => (
         <Star
           key={idx}
-          className={`w-4 h-4 ${
-            idx <= rounded
+          className={`w-4 h-4 ${idx <= rounded
               ? 'text-amber-400 fill-amber-400'
               : 'text-slate-600 fill-slate-700'
-          }`}
+            }`}
         />
       ))}
     </div>
@@ -145,7 +147,7 @@ export default function ArenaDetailsPage({
             setFetchedArenas(list.map((a) => ({ ...a, id: a._id })));
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [arenas]);
 
@@ -167,7 +169,45 @@ export default function ArenaDetailsPage({
   const [matchVisibility, setMatchVisibility] = useState('public'); // 'public' | 'friends'
   const [maxPlayers, setMaxPlayers] = useState(14);
   const [activePhoto, setActivePhoto] = useState(arena.image || arena.gallery?.[0]);
+  const [showThumbnails, setShowThumbnails] = useState(true);
+  const thumbHideTimerRef = useRef(null);
   const [liveBookedSlots, setLiveBookedSlots] = useState(null);
+
+  const galleryPhotos = useMemo(() => {
+    const raw = Array.isArray(arena.gallery) && arena.gallery.length > 0
+      ? arena.gallery
+      : arena.image
+        ? [arena.image]
+        : [];
+    return Array.from(new Set(raw.filter(Boolean)));
+  }, [arena.gallery, arena.image]);
+
+  const scheduleHideThumbnails = useCallback(() => {
+    setShowThumbnails(true);
+    if (thumbHideTimerRef.current) clearTimeout(thumbHideTimerRef.current);
+    thumbHideTimerRef.current = setTimeout(() => {
+      setShowThumbnails(false);
+    }, 2000);
+  }, []);
+
+  useEffect(() => {
+    scheduleHideThumbnails();
+    return () => {
+      if (thumbHideTimerRef.current) clearTimeout(thumbHideTimerRef.current);
+    };
+  }, [arena._id, arena.id, scheduleHideThumbnails]);
+
+  const handleSelectPhoto = (imgUrl) => {
+    setActivePhoto(imgUrl);
+    scheduleHideThumbnails();
+  };
+
+  const handleStepPhoto = (delta) => {
+    if (galleryPhotos.length <= 1) return;
+    const currentIdx = Math.max(0, galleryPhotos.indexOf(activePhoto));
+    const nextIdx = (currentIdx + delta + galleryPhotos.length) % galleryPhotos.length;
+    handleSelectPhoto(galleryPhotos[nextIdx]);
+  };
 
   // Opção Time x Time (exclusiva para capitães de time)
   const [captainTeams, setCaptainTeams] = useState([]);
@@ -214,7 +254,7 @@ export default function ArenaDetailsPage({
           setLiveBookedSlots(slots);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       cancelled = true;
     };
@@ -275,9 +315,9 @@ export default function ArenaDetailsPage({
   const currentSelectedForArena = selectedSlots[arena.id];
   const chosenSlot =
     currentSelectedForArena &&
-    arena.slots.some(
-      (s) => s.time === currentSelectedForArena && !isSlotUnavailable(s)
-    )
+      arena.slots.some(
+        (s) => s.time === currentSelectedForArena && !isSlotUnavailable(s)
+      )
       ? currentSelectedForArena
       : firstAvailableSlot;
 
@@ -289,7 +329,12 @@ export default function ArenaDetailsPage({
   };
 
   return (
-    <div className="space-y-8 pb-10">
+    <motion.div
+      initial={{ opacity: 0, y: 16, scale: 0.985 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-8 pb-10"
+    >
       {/* Top Back Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <button
@@ -310,108 +355,138 @@ export default function ArenaDetailsPage({
         </button>
       </div>
 
-      {/* Hero Gallery & Main Info Header */}
-      <div className="glass-card rounded-3xl overflow-hidden border border-white/15">
-        <div className="grid grid-cols-1 lg:grid-cols-12">
-          {/* Main Photo + Thumbnails */}
-          <div className="lg:col-span-7 relative">
-            <div className="h-64 sm:h-80 lg:h-full min-h-[300px] relative overflow-hidden">
-              <img
-                src={activePhoto || arena.image}
-                alt={arena.name}
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-dark-950 via-transparent to-transparent" />
+      {/* Nome da Arena acima da foto */}
+      <h1 className="font-display font-black text-2xl sm:text-4xl text-white flex items-center gap-2.5">
+        <span>{arena.name}</span>
+        {arena.verified && (
+          <ShieldCheck className="w-6 h-6 sm:w-7 sm:h-7 text-neon shrink-0" title="Arena Verificada" />
+        )}
+      </h1>
 
-              {arena.gallery && arena.gallery.length > 1 && (
-                <div className="absolute bottom-4 left-4 flex items-center gap-2">
-                  {arena.gallery.map((imgUrl, i) => (
+      {/* Hero Image 100% Full-Width com setas de navegação e miniaturas com auto-hide (2s) */}
+      <div className="relative w-full h-64 sm:h-80 lg:h-[420px] rounded-3xl overflow-hidden border border-white/15 shadow-2xl group">
+        <img
+          src={activePhoto || arena.image}
+          alt={arena.name}
+          className="w-full h-full object-cover transition-all duration-300"
+        />
+
+        {galleryPhotos.length > 1 && (
+          <>
+            {/* Seta Esquerda */}
+            <button
+              type="button"
+              onClick={() => handleStepPhoto(-1)}
+              aria-label="Foto anterior"
+              className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-dark-950/70 hover:bg-dark-950/90 backdrop-blur-md border border-white/20 text-white hover:text-neon flex items-center justify-center transition-all shadow-lg"
+            >
+              <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+            </button>
+
+            {/* Seta Direita */}
+            <button
+              type="button"
+              onClick={() => handleStepPhoto(1)}
+              aria-label="Próxima foto"
+              className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-dark-950/70 hover:bg-dark-950/90 backdrop-blur-md border border-white/20 text-white hover:text-neon flex items-center justify-center transition-all shadow-lg"
+            >
+              <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
+            </button>
+
+            {/* Miniaturas de pré-visualização (somem após 2s e reaparecem ao trocar de foto) */}
+            <AnimatePresence>
+              {showThumbnails && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 10 }}
+                  transition={{ duration: 0.25, ease: 'easeOut' }}
+                  className="absolute bottom-4 left-4 right-4 z-10 flex items-center gap-2 overflow-x-auto no-scrollbar"
+                >
+                  {galleryPhotos.map((imgUrl, i) => (
                     <button
-                      key={i}
-                      onClick={() => setActivePhoto(imgUrl)}
-                      className={`w-14 h-10 rounded-lg overflow-hidden border-2 transition-all ${
-                        activePhoto === imgUrl
+                      key={imgUrl + i}
+                      type="button"
+                      onClick={() => handleSelectPhoto(imgUrl)}
+                      className={`shrink-0 w-14 h-10 rounded-lg overflow-hidden border-2 transition-all ${activePhoto === imgUrl
                           ? 'border-neon scale-105 shadow-neon'
                           : 'border-white/30 opacity-75 hover:opacity-100'
-                      }`}
+                        }`}
                     >
                       <img src={imgUrl} alt="" className="w-full h-full object-cover" />
                     </button>
                   ))}
-                </div>
+                </motion.div>
               )}
+            </AnimatePresence>
+          </>
+        )}
+      </div>
+
+      {/* Arena Info Card Separado Abaixo da Imagem */}
+      <div className="glass-card rounded-3xl p-6 sm:p-8 border border-white/15 bg-dark-900/90 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+            <Navigation className="w-4 h-4" /> A {arena.distance} de você
+          </span>
+
+          {/* 5 Star Rating & Total Reviews (clicável: rola até a seção de avaliações) */}
+          <button
+            type="button"
+            onClick={() => {
+              const el = document.getElementById('avaliacoes-arena');
+              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className="px-4 py-2 rounded-2xl bg-dark-950 hover:bg-amber-400/10 border border-amber-400/30 hover:border-amber-400/70 flex items-center gap-3 cursor-pointer transition-all"
+          >
+            <div className="flex items-center gap-1.5">
+              <FiveStarsDisplay rating={(arena.reviewsCount || 0) > 0 ? arena.rating : 0} />
+              <span className="font-display font-black text-sm text-amber-400">
+                {(arena.reviewsCount || 0) > 0 ? Number(arena.rating || 0).toFixed(1) : '—'}
+              </span>
+            </div>
+            <span className="text-xs font-semibold text-slate-300">
+              {(arena.reviewsCount || 0) > 0
+                ? `${arena.reviewsCount} ${arena.reviewsCount === 1 ? 'avaliação' : 'avaliações'}`
+                : 'Nenhuma avaliação ainda'}
+            </span>
+          </button>
+        </div>
+
+        {arena.description && (
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            {arena.description}
+          </p>
+        )}
+
+        {/* Location & Opening Hours */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-white/10 text-xs text-slate-300">
+          <div className="flex items-start gap-2.5">
+            <MapPin className="w-4 h-4 text-neon shrink-0 mt-0.5" />
+            <div>
+              <strong className="text-white block">Localização:</strong>
+              <span>{arena.address || arena.neighborhood}</span>
             </div>
           </div>
-
-          {/* Right Overview Details */}
-          <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between space-y-6 bg-dark-900/90">
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="px-3 py-1 rounded-full bg-neon/15 border border-neon/30 text-neon text-xs font-bold uppercase tracking-wider">
-                  {arena.sportLabel}
-                </span>
-                <span className="text-xs font-bold text-emerald-400 flex items-center gap-1">
-                  <Navigation className="w-3.5 h-3.5" /> A {arena.distance} de você
-                </span>
-              </div>
-
-              <h1 className="font-display font-black text-2xl sm:text-3xl text-white flex items-center gap-2">
-                <span>{arena.name}</span>
-                {arena.verified && (
-                  <ShieldCheck className="w-6 h-6 text-neon shrink-0" title="Arena Verificada" />
-                )}
-              </h1>
-
-              {/* 5 Star Rating & Total Reviews */}
-              <div className="p-3.5 rounded-2xl bg-dark-950 border border-amber-400/30 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <FiveStarsDisplay rating={(arena.reviewsCount || 0) > 0 ? arena.rating : 0} />
-                  <span className="font-display font-black text-base text-amber-400">
-                    {(arena.reviewsCount || 0) > 0 ? Number(arena.rating || 0).toFixed(1) : '—'}
-                  </span>
-                </div>
-                <span className="text-xs font-semibold text-slate-300">
-                  {(arena.reviewsCount || 0) > 0
-                    ? `${arena.reviewsCount} ${arena.reviewsCount === 1 ? 'avaliação de atleta' : 'avaliações de atletas'}`
-                    : 'Nenhuma avaliação ainda'}
-                </span>
-              </div>
-
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                {arena.description}
-              </p>
-
-              {/* Location & Opening Hours */}
-              <div className="space-y-2 pt-2 border-t border-white/10 text-xs text-slate-300">
-                <div className="flex items-start gap-2">
-                  <MapPin className="w-4 h-4 text-neon shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="text-white block">Localização:</strong>
-                    <span>{arena.address || arena.neighborhood}</span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>
-                    <strong className="text-white">Funcionamento:</strong>{' '}
-                    {arena.openingHours || 'Seg a Dom • 07:00 às 23:30'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Amenities Chips */}
-            <div className="flex flex-wrap gap-1.5 pt-2">
-              {arena.amenities.map((item) => (
-                <span
-                  key={item}
-                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white/5 text-slate-200 border border-white/10"
-                >
-                  {item}
-                </span>
-              ))}
+          <div className="flex items-start gap-2.5">
+            <Clock className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+            <div>
+              <strong className="text-white block">Funcionamento:</strong>
+              <span>{arena.openingHours || 'Seg a Dom • 07:00 às 23:30'}</span>
             </div>
           </div>
+        </div>
+
+        {/* Amenities Chips */}
+        <div className="flex flex-wrap gap-1.5 pt-2">
+          {arena.amenities.map((item) => (
+            <span
+              key={item}
+              className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white/5 text-slate-200 border border-white/10"
+            >
+              {item}
+            </span>
+          ))}
         </div>
       </div>
 
@@ -423,8 +498,8 @@ export default function ArenaDetailsPage({
         const mapQuery = hasCoords
           ? `${arena.coordinates.lat},${arena.coordinates.lng}`
           : encodeURIComponent(
-              arena.address || `${arena.name}, ${arena.neighborhood || 'Brasil'}`
-            );
+            arena.address || `${arena.name}, ${arena.neighborhood || 'Brasil'}`
+          );
         const externalMapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
         const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${mapQuery}`;
 
@@ -483,22 +558,38 @@ export default function ArenaDetailsPage({
         );
       })()}
 
-      {/* On-Site Services Section: Bar, Restaurant, Beverage Sales & Conveniences */}
-      <div className="space-y-4">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-            <UtensilsCrossed className="w-4 h-4" /> Estrutura & Gastronomia no Local
-          </span>
-          <h2 className="font-display font-black text-xl sm:text-2xl text-white mt-0.5">
-            Serviços do Espaço (Bar, Restaurante, Bebidas & Conveniência)
-          </h2>
+      {/* On-Site Services Section: Bar, Restaurant, Beverage Sales & Conveniences — Tudo dentro da div + Botão Ver Cardápio */}
+      <div className="glass-card rounded-3xl p-6 sm:p-8 border border-white/15 bg-dark-900/90 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+              <UtensilsCrossed className="w-4 h-4" /> Estrutura & Gastronomia no Local
+            </span>
+            <h2 className="font-display font-black text-xl sm:text-2xl text-white mt-0.5">
+              Serviços do Espaço (Bar, Restaurante, Bebidas & Conveniência)
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigate(`/app/arena/${arena._id || arena.id}/cardapio`)}
+            className="shrink-0 px-5 py-2.5 rounded-xl bg-neon hover:bg-neon-400 text-dark-950 font-display font-extrabold text-xs sm:text-sm shadow-neon transition-all flex items-center justify-center gap-2"
+          >
+            <UtensilsCrossed className="w-4 h-4" />
+            <span>Ver Cardápio</span>
+            {Array.isArray(arena.menuItems) && arena.menuItems.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-md bg-dark-950/20 text-dark-950 text-[10px] font-black">
+                {arena.menuItems.length}
+              </span>
+            )}
+          </button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {(arena.onSiteServices || []).map((service, index) => (
             <div
               key={index}
-              className="glass-card rounded-2xl p-5 border border-white/10 flex flex-col justify-between space-y-3"
+              className="rounded-2xl p-5 bg-dark-950/80 border border-white/10 flex flex-col justify-between space-y-3"
             >
               <div className="space-y-2">
                 <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-neon/15 text-neon border border-neon/30">
@@ -526,15 +617,10 @@ export default function ArenaDetailsPage({
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-5">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-neon">
-              <Sparkles className="w-4 h-4" /> Agendamento Oficial em Tempo Real
-            </span>
-            <h2 className="font-display font-black text-2xl sm:text-3xl text-white mt-1">
+            <h2 className="font-display font-black text-2xl sm:text-3xl text-white">
               Criar & Agendar Partida nesta Arena
             </h2>
-            <p className="text-xs sm:text-sm text-slate-400">
-              Escolha a data no calendário, a quadra, o horário livre e defina se a partida será pública ou somente para amigos.
-            </p>
+
           </div>
 
           {/* Date Selector Pills + Interactive Calendar Input */}
@@ -547,11 +633,10 @@ export default function ArenaDetailsPage({
                 key={item.label}
                 type="button"
                 onClick={() => setSelectedDateIso(item.iso)}
-                className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-all ${
-                  selectedDateIso === item.iso
+                className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-all ${selectedDateIso === item.iso
                     ? 'bg-neon text-dark-950 border-neon shadow-neon'
                     : 'bg-dark-950 text-slate-300 border-white/10 hover:border-white/30'
-                }`}
+                  }`}
               >
                 {item.label}
               </button>
@@ -590,11 +675,10 @@ export default function ArenaDetailsPage({
                 <div
                   key={court.id}
                   onClick={() => setSelectedCourtId(court.id)}
-                  className={`p-4 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between space-y-3 ${
-                    isSelected
+                  className={`p-4 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between space-y-3 ${isSelected
                       ? 'bg-neon/10 border-neon shadow-neon'
                       : 'bg-dark-950/80 border-white/10 hover:border-white/30'
-                  }`}
+                    }`}
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
@@ -666,27 +750,25 @@ export default function ArenaDetailsPage({
                   type="button"
                   disabled={isDisabled}
                   onClick={() => onSelectSlot(arena.id, slotObj.time)}
-                  className={`py-3 px-3 rounded-xl text-xs sm:text-sm font-bold border transition-all flex flex-col items-center justify-center ${
-                    isBooked
+                  className={`py-3 px-3 rounded-xl text-xs sm:text-sm font-bold border transition-all flex flex-col items-center justify-center ${isBooked
                       ? 'bg-red-500/10 border-red-500/25 text-slate-500 line-through cursor-not-allowed'
                       : isPast
                         ? 'bg-white/5 border-white/5 text-slate-600 line-through cursor-not-allowed'
                         : isSelected
                           ? 'bg-neon text-dark-950 border-neon shadow-neon scale-[1.02]'
                           : 'bg-dark-950 text-slate-200 border-white/10 hover:border-neon/40'
-                  }`}
+                    }`}
                 >
                   <span>{slotObj.time}</span>
                   <span
-                    className={`text-[10px] font-semibold ${
-                      isBooked
+                    className={`text-[10px] font-semibold ${isBooked
                         ? 'text-red-400 no-underline'
                         : isPast
                           ? 'text-slate-500 no-underline'
                           : isSelected
                             ? 'text-dark-950'
                             : 'text-emerald-400'
-                    }`}
+                      }`}
                   >
                     {isBooked
                       ? 'Reservado'
@@ -712,18 +794,16 @@ export default function ArenaDetailsPage({
             <button
               type="button"
               onClick={() => setMatchVisibility('public')}
-              className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 ${
-                matchVisibility === 'public'
+              className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 ${matchVisibility === 'public'
                   ? 'bg-neon/10 border-neon shadow-neon'
                   : 'bg-dark-950/80 border-white/10 hover:border-white/30'
-              }`}
+                }`}
             >
               <div
-                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                  matchVisibility === 'public'
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${matchVisibility === 'public'
                     ? 'bg-neon text-dark-950'
                     : 'bg-white/10 text-neon'
-                }`}
+                  }`}
               >
                 <Globe className="w-5 h-5" />
               </div>
@@ -747,18 +827,16 @@ export default function ArenaDetailsPage({
             <button
               type="button"
               onClick={() => setMatchVisibility('friends')}
-              className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 ${
-                matchVisibility === 'friends'
+              className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 ${matchVisibility === 'friends'
                   ? 'bg-emerald-400/15 border-emerald-400 shadow-[0_0_20px_rgba(52,211,153,0.3)]'
                   : 'bg-dark-950/80 border-white/10 hover:border-white/30'
-              }`}
+                }`}
             >
               <div
-                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                  matchVisibility === 'friends'
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${matchVisibility === 'friends'
                     ? 'bg-emerald-400 text-dark-950'
                     : 'bg-white/10 text-emerald-400'
-                }`}
+                  }`}
               >
                 <Lock className="w-5 h-5" />
               </div>
@@ -806,11 +884,10 @@ export default function ArenaDetailsPage({
                 key={opt.count}
                 type="button"
                 onClick={() => setMaxPlayers(opt.count)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${
-                  maxPlayers === opt.count
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${maxPlayers === opt.count
                     ? 'bg-neon text-dark-950 border-neon shadow-neon'
                     : 'bg-dark-950/80 text-slate-300 border-white/10 hover:border-white/30'
-                }`}
+                  }`}
               >
                 {opt.label}
               </button>
@@ -844,11 +921,10 @@ export default function ArenaDetailsPage({
               <button
                 type="button"
                 onClick={() => setMatchMode('racha')}
-                className={`py-2.5 px-3 rounded-xl text-xs font-display font-extrabold border flex items-center justify-center gap-1.5 transition-all ${
-                  matchMode === 'racha'
+                className={`py-2.5 px-3 rounded-xl text-xs font-display font-extrabold border flex items-center justify-center gap-1.5 transition-all ${matchMode === 'racha'
                     ? 'bg-neon text-dark-950 border-neon shadow-neon'
                     : 'bg-dark-950/80 text-slate-300 border-white/10 hover:border-white/30'
-                }`}
+                  }`}
               >
                 <Users className="w-4 h-4" />
                 Amistosa / Racha
@@ -856,11 +932,10 @@ export default function ArenaDetailsPage({
               <button
                 type="button"
                 onClick={() => setMatchMode('team_vs_team')}
-                className={`py-2.5 px-3 rounded-xl text-xs font-display font-extrabold border flex items-center justify-center gap-1.5 transition-all ${
-                  matchMode === 'team_vs_team'
+                className={`py-2.5 px-3 rounded-xl text-xs font-display font-extrabold border flex items-center justify-center gap-1.5 transition-all ${matchMode === 'team_vs_team'
                     ? 'bg-neon text-dark-950 border-neon shadow-neon'
                     : 'bg-dark-950/80 text-slate-300 border-white/10 hover:border-white/30'
-                }`}
+                  }`}
               >
                 <Swords className="w-4 h-4" />
                 Time x Time
@@ -891,11 +966,10 @@ export default function ArenaDetailsPage({
                   <button
                     type="button"
                     onClick={() => setChallengeType('open')}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all ${
-                      challengeType === 'open'
+                    className={`py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all ${challengeType === 'open'
                         ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
                         : 'bg-white/5 border-white/10 text-slate-400'
-                    }`}
+                      }`}
                   >
                     <Globe className="w-3.5 h-3.5" />
                     Pública (Lobby de Times)
@@ -903,11 +977,10 @@ export default function ArenaDetailsPage({
                   <button
                     type="button"
                     onClick={() => setChallengeType('direct')}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all ${
-                      challengeType === 'direct'
+                    className={`py-2 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-all ${challengeType === 'direct'
                         ? 'bg-amber-400/20 border-amber-400/50 text-amber-300'
                         : 'bg-white/5 border-white/10 text-slate-400'
-                    }`}
+                      }`}
                   >
                     <Shield className="w-3.5 h-3.5" />
                     Convidar Outro Time
@@ -1017,7 +1090,7 @@ export default function ArenaDetailsPage({
       </div>
 
       {/* Real Reviews Section */}
-      <div className="space-y-4">
+      <div id="avaliacoes-arena" className="space-y-4 scroll-mt-24">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
             <Star className="w-4 h-4 fill-amber-400" /> Avaliações Reais da Comunidade
@@ -1073,7 +1146,7 @@ export default function ArenaDetailsPage({
           </div>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 }
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'motion/react';
 import { X, Check, CheckCircle2, Crown, Sparkles, Users } from 'lucide-react';
 import { isOfficialBallProduct } from '../../hooks/useBooking';
 
@@ -18,20 +19,47 @@ export default function BookingModal({
   const [totalPlayers, setTotalPlayers] = useState(
     Number(arena?.maxPlayers || arena?.totalSlots) || 14
   );
+  const [isClosing, setIsClosing] = useState(false);
 
   useEffect(() => {
     setTotalPlayers(Number(arena?.maxPlayers || arena?.totalSlots) || 14);
-  }, [arena?.maxPlayers, arena?.totalSlots]);
+    setIsClosing(false);
+  }, [arena?.maxPlayers, arena?.totalSlots, arena?.id]);
 
   if (!arena) return null;
+
+  const handleSmoothClose = () => {
+    if (isClosing) return;
+    setIsClosing(true);
+    setTimeout(() => {
+      onClose?.();
+    }, 260);
+  };
 
   const discountedCourtPrice = isPro
     ? Math.round(arena.pricePerHour * 0.85)
     : arena.pricePerHour;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-dark-900 border border-white/15 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-6 max-h-[90vh] overflow-y-auto space-y-5 shadow-2xl">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: isClosing ? 0 : 1 }}
+      transition={{ duration: 0.24, ease: 'easeOut' }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleSmoothClose();
+      }}
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+    >
+      <motion.div
+        initial={{ y: '100%' }}
+        animate={{ y: isClosing ? '100%' : 0 }}
+        transition={
+          isClosing
+            ? { duration: 0.26, ease: [0.32, 0.72, 0, 1] }
+            : { type: 'spring', stiffness: 280, damping: 30, mass: 0.9 }
+        }
+        className="bg-dark-900 border border-white/15 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-6 max-h-[90vh] overflow-y-auto space-y-5 shadow-2xl"
+      >
         <div className="flex items-start justify-between border-b border-white/10 pb-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-neon flex items-center gap-1.5">
@@ -60,7 +88,7 @@ export default function BookingModal({
             )}
           </div>
           <button
-            onClick={onClose}
+            onClick={handleSmoothClose}
             className="p-2 rounded-xl bg-white/5 text-slate-400 hover:text-white"
           >
             <X className="w-5 h-5" />
@@ -69,20 +97,7 @@ export default function BookingModal({
 
         {!bookingConfirmed ? (
           <>
-            {isPro && (
-              <div className="p-3 rounded-2xl bg-amber-400/10 border border-amber-400/30 flex items-center justify-between gap-2 text-xs text-amber-200">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span>
-                    <strong>Desconto Assinante PRO (-15%)</strong> na quadra +{' '}
-                    <strong>Bola Oficial Grátis</strong> liberados!
-                  </span>
-                </div>
-                <span className="font-black text-amber-300 shrink-0">
-                  Quadra: R$ {discountedCourtPrice},00
-                </span>
-              </div>
-            )}
+
 
             {/* Choose Arena Products */}
             <div>
@@ -97,19 +112,17 @@ export default function BookingModal({
                     <div
                       key={prod.id}
                       onClick={() => onToggleProduct(prod.id)}
-                      className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                        isChecked
-                          ? 'bg-neon/10 border-neon text-white'
-                          : 'bg-dark-950/70 border-white/10 text-slate-300'
-                      }`}
+                      className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${isChecked
+                        ? 'bg-neon/10 border-neon text-white'
+                        : 'bg-dark-950/70 border-white/10 text-slate-300'
+                        }`}
                     >
                       <div className="flex items-center gap-3">
                         <div
-                          className={`w-5 h-5 rounded-md flex items-center justify-center border ${
-                            isChecked
-                              ? 'bg-neon border-neon text-dark-950'
-                              : 'border-white/25'
-                          }`}
+                          className={`w-5 h-5 rounded-md flex items-center justify-center border ${isChecked
+                            ? 'bg-neon border-neon text-dark-950'
+                            : 'border-white/25'
+                            }`}
                         >
                           {isChecked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                         </div>
@@ -125,54 +138,14 @@ export default function BookingModal({
                           <span className="text-[10px] text-slate-400">{prod.tag}</span>
                         </div>
                       </div>
-                      <span className="text-xs font-extrabold text-neon">
-                        {isFreeBall
-                          ? 'Grátis (PRO)'
-                          : prod.price === 0
-                          ? 'Grátis'
-                          : `+ R$ ${prod.price},00`}
-                      </span>
+                      {!isFreeBall && (
+                        <span className="text-xs font-extrabold text-neon">
+                          {prod.price === 0 ? 'Grátis' : `+ R$ ${prod.price},00`}
+                        </span>
+                      )}
                     </div>
                   );
                 })}
-              </div>
-            </div>
-
-            {/* Quantidade de Jogadores que Podem Entrar na Partida */}
-            <div className="p-3.5 rounded-2xl bg-dark-950 border border-white/10 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <Users className="w-4 h-4 text-neon" /> Quantos jogadores podem entrar:
-                </span>
-                <span className="text-xs font-display font-black text-neon">
-                  {totalPlayers} atletas
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {[4, 8, 10, 12, 14, 16, 22].map((num) => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => setTotalPlayers(num)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all ${
-                      totalPlayers === num
-                        ? 'bg-neon text-dark-950 border-neon'
-                        : 'bg-dark-900 text-slate-300 border-white/10 hover:border-white/30'
-                    }`}
-                  >
-                    {num}
-                  </button>
-                ))}
-                <input
-                  type="number"
-                  min={2}
-                  max={40}
-                  value={totalPlayers}
-                  onChange={(e) =>
-                    setTotalPlayers(Math.max(2, Math.min(40, Number(e.target.value) || 2)))
-                  }
-                  className="w-14 bg-dark-900 border border-white/15 rounded-lg px-2 py-1 text-xs font-display font-black text-neon text-center focus:outline-none focus:border-neon"
-                />
               </div>
             </div>
 
@@ -186,11 +159,10 @@ export default function BookingModal({
               </div>
               <button
                 onClick={onToggleSplit}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                  splitWithFriends
-                    ? 'bg-emerald-400 text-dark-950'
-                    : 'bg-white/10 text-slate-300'
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold ${splitWithFriends
+                  ? 'bg-emerald-400 text-dark-950'
+                  : 'bg-white/10 text-slate-300'
+                  }`}
               >
                 {splitWithFriends ? 'Ativado' : 'Individual'}
               </button>
@@ -236,15 +208,15 @@ export default function BookingModal({
               em <strong>{arena.name}</strong> está garantido. O link de convocação foi gerado para seus amigos!
             </p>
             <button
-              onClick={onClose}
+              onClick={handleSmoothClose}
               className="px-6 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold"
             >
               Voltar para a Página
             </button>
           </div>
         )}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
