@@ -1,7 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  MapPin,
   Users,
   Calendar,
   HeartHandshake,
@@ -12,9 +11,10 @@ import {
   Bell,
   Shield,
 } from 'lucide-react';
+import StadiumIcon from '../ui/StadiumIcon';
 
 export const APP_NAV_TABS = [
-  { id: 'arenas', path: '/app/arenas', label: 'Home Arenas', icon: MapPin },
+  { id: 'arenas', path: '/app/arenas', label: 'Home Arenas', icon: StadiumIcon },
   { id: 'lobbies', path: '/app/lobbies', label: 'Lobby de Partidas', icon: Users },
   { id: 'my-matches', path: '/app/minhas-partidas', label: 'Minhas Partidas', icon: Calendar },
   { id: 'notifications', path: '/app/notificacoes', label: 'Notificações', icon: Bell },
