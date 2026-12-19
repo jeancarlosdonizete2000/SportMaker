@@ -52,7 +52,7 @@ export default function ArenaOwnersSection({ onSimulateCheckout, onOwnerLogin })
               <div className="pt-2 flex flex-wrap gap-3">
                 <button
                   onClick={onOwnerLogin}
-                  className="px-6 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-dark-950 font-display font-extrabold text-sm shadow-[0_0_25px_rgba(16,185,129,0.4)] transition-all flex items-center gap-2"
+                  className="px-6 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-dark-950 font-display font-extrabold text-sm transition-all flex items-center gap-2"
                 >
                   <LogIn className="w-4 h-4" />
                   Acessar Portal do Proprietário

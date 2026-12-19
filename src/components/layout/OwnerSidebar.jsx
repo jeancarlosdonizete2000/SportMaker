@@ -49,7 +49,7 @@ export default function OwnerSidebar({
       <div className="space-y-6">
         {/* Brand Logo */}
         <NavLink to="/proprietario/ganhos" className="flex items-center gap-3 px-2">
-          <div className="w-10 h-10 rounded-xl bg-emerald-400 flex items-center justify-center text-dark-950 font-display font-black text-xl shadow-[0_0_20px_rgba(52,211,153,0.4)] shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-emerald-400 flex items-center justify-center text-dark-950 font-display font-black text-xl shrink-0">
             SM
           </div>
           <div>
@@ -85,7 +85,7 @@ export default function OwnerSidebar({
                 className={({ isActive }) =>
                   `w-full px-3.5 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-between group ${
                     isActive
-                      ? 'bg-emerald-400 text-dark-950 shadow-[0_0_20px_rgba(52,211,153,0.35)]'
+                      ? 'bg-emerald-400 text-dark-950'
                       : 'text-slate-300 hover:text-white hover:bg-white/5'
                   }`
                 }

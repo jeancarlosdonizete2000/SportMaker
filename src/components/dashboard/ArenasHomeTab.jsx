@@ -316,7 +316,7 @@ export default function ArenasHomeTab({
                 onClick={() => toggleAmenity(filter.id)}
                 className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
                   active
-                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
                     : 'bg-dark-900/90 border-white/10 text-slate-300 hover:border-white/25'
                 }`}
               >

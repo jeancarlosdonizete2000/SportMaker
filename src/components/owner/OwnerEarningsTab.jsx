@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { formatDisplayDateOnly } from '../../utils/matchTimeUtils';
 import {
   DollarSign,
@@ -21,6 +21,7 @@ import {
   GraduationCap,
   Coffee,
   Package,
+  Calendar,
 } from 'lucide-react';
 
 const MONTHS_PT = [
@@ -115,6 +116,7 @@ export default function OwnerEarningsTab({
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [dateIso, setDateIso] = useState(getTodayIso);
+  const dateInputRef = useRef(null);
   const [arenaId, setArenaId] = useState(arenas[0]?._id || '');
   const [paymentMethod, setPaymentMethod] = useState('Pix');
   const [notes, setNotes] = useState('');
@@ -966,13 +968,37 @@ export default function OwnerEarningsTab({
                 <label className="block text-xs font-bold text-slate-300 mb-1">
                   Data:
                 </label>
-                <input
-                  type="date"
-                  required
-                  value={dateIso}
-                  onChange={(e) => setDateIso(e.target.value)}
-                  className="w-full bg-dark-950 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-neon"
-                />
+                <div
+                  onClick={() => {
+                    const el = dateInputRef.current;
+                    if (!el) return;
+                    if (typeof el.showPicker === 'function') {
+                      try {
+                        el.showPicker();
+                      } catch {
+                        el.focus();
+                      }
+                    } else {
+                      el.focus();
+                    }
+                  }}
+                  className="relative w-full bg-dark-950 border border-white/15 hover:border-neon/60 focus-within:border-neon rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                >
+                  <span className="text-sm text-white font-semibold select-none">
+                    {dateIso ? dateIso.split('-').reverse().join('/') : 'Selecionar data'}
+                  </span>
+                  <Calendar className="w-4 h-4 text-neon shrink-0 pointer-events-none" />
+                  <input
+                    ref={dateInputRef}
+                    type="date"
+                    required
+                    value={dateIso}
+                    onChange={(e) => setDateIso(e.target.value)}
+                    style={{ colorScheme: 'dark' }}
+                    aria-label="Selecionar data do lançamento"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </div>
               </div>
             </div>
 

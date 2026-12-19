@@ -936,7 +936,7 @@ export default function MatchDetailsPage({
                 type="button"
                 disabled={respondingInvite}
                 onClick={() => handleRespondInvite('accept')}
-                className="px-5 py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-dark-950 font-display font-extrabold text-xs sm:text-sm transition-all flex items-center gap-1.5 shadow-[0_0_20px_rgba(52,211,153,0.4)]"
+                className="px-5 py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-dark-950 font-display font-extrabold text-xs sm:text-sm transition-all flex items-center gap-1.5"
               >
                 <Check className="w-4 h-4 stroke-[2.5]" />
                 <span>{respondingInvite ? 'Confirmando...' : 'Aceitar Partida'}</span>
@@ -1027,7 +1027,7 @@ export default function MatchDetailsPage({
                         onClick={() =>
                           handleRespondRequest(person.userId || person._id, 'accept')
                         }
-                        className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-dark-950 text-xs font-display font-extrabold transition-all flex items-center gap-1.5 shadow-[0_0_15px_rgba(52,211,153,0.35)]"
+                        className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-dark-950 text-xs font-display font-extrabold transition-all flex items-center gap-1.5"
                       >
                         <Check className="w-4 h-4 stroke-[2.5]" />
                         <span>Aceitar</span>
@@ -1497,7 +1497,7 @@ export default function MatchDetailsPage({
                 <button
                   type="button"
                   onClick={handleShareWhatsApp}
-                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-dark-950 font-display font-extrabold text-xs transition-all flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(16,185,129,0.25)]"
+                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-dark-950 font-display font-extrabold text-xs transition-all flex items-center justify-center gap-2"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>Chamar no WhatsApp</span>

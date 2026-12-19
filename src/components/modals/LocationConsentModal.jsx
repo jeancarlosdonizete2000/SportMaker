@@ -268,7 +268,7 @@ export default function LocationConsentModal({
             type="button"
             onClick={() => setActiveTab('manual')}
             className={`py-2.5 px-3 rounded-xl text-xs font-display font-bold flex items-center justify-center gap-2 transition-all ${activeTab === 'manual'
-                ? 'bg-emerald-400 text-dark-950 shadow-[0_0_20px_rgba(52,211,153,0.35)]'
+                ? 'bg-emerald-400 text-dark-950'
                 : 'text-slate-300 hover:text-white'
               }`}
           >

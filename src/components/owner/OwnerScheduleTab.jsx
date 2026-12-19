@@ -93,6 +93,24 @@ function getColorStyle(colorId) {
   return EVENT_COLORS.find((c) => c.id === colorId) || EVENT_COLORS[4];
 }
 
+function isOwnerSlotInPast(selectedDateIso, slotTimeStr) {
+  if (!selectedDateIso || !slotTimeStr) return false;
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  const todayIso = `${y}-${m}-${d}`;
+
+  if (selectedDateIso < todayIso) return true;
+  if (selectedDateIso > todayIso) return false;
+
+  const [hh, mm] = String(slotTimeStr).split(':').map(Number);
+  if (Number.isNaN(hh)) return false;
+  const slotMinutes = hh * 60 + (Number.isNaN(mm) ? 0 : mm);
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  return slotMinutes <= currentMinutes;
+}
+
 function toIsoDate(year, monthIndex, day) {
   return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
@@ -502,6 +520,8 @@ export default function OwnerScheduleTab({
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {(currentArena.slots || []).map((slot) => {
                 const booking = selectedDayBookings.find((b) => b.slotTime === slot.time);
+                const isPast = isOwnerSlotInPast(selectedDateIso, slot.time);
+                const isPastUnavailable = isPast && !booking;
                 const colorStyle = booking
                   ? getColorStyle(
                       booking.eventColor ||
@@ -513,19 +533,31 @@ export default function OwnerScheduleTab({
                   <button
                     key={slot.time}
                     type="button"
-                    onClick={() => handleOpenSlotModal(slot.time)}
+                    disabled={isPastUnavailable}
+                    onClick={() => {
+                      if (isPastUnavailable) return;
+                      handleOpenSlotModal(slot.time);
+                    }}
                     className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2.5 min-h-[104px] ${
                       booking
-                        ? `${colorStyle.card} hover:brightness-110`
-                        : 'bg-dark-950/70 border-white/10 text-slate-200 hover:border-neon/50 hover:bg-white/5'
+                        ? `${colorStyle.card} ${isPast ? 'opacity-75' : 'hover:brightness-110'}`
+                        : isPastUnavailable
+                          ? 'bg-dark-950/40 border-white/5 text-slate-500 opacity-55 cursor-not-allowed'
+                          : 'bg-dark-950/70 border-white/10 text-slate-200 hover:border-neon/50 hover:bg-white/5'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-display font-black text-lg text-white">
+                      <span
+                        className={`font-display font-black text-lg ${
+                          isPastUnavailable ? 'text-slate-500 line-through' : 'text-white'
+                        }`}
+                      >
                         {slot.time}
                       </span>
                       {booking ? (
                         <Lock className="w-4 h-4 shrink-0" />
+                      ) : isPastUnavailable ? (
+                        <Lock className="w-4 h-4 text-slate-600 shrink-0" />
                       ) : (
                         <Unlock className="w-4 h-4 text-emerald-400 shrink-0" />
                       )}
@@ -539,11 +571,22 @@ export default function OwnerScheduleTab({
                           >
                             {booking.bookingStatus === 'manual_block'
                               ? 'Bloqueado / Compromisso'
-                              : 'Reservado'}
+                              : isPast
+                                ? 'Encerrado'
+                                : 'Reservado'}
                           </span>
                           <p className="text-xs font-bold text-white truncate">
                             {booking.eventTitle || booking.customerName}
                           </p>
+                        </>
+                      ) : isPastUnavailable ? (
+                        <>
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">
+                            Indisponível
+                          </span>
+                          <span className="text-[10px] text-slate-600">
+                            Horário já passou
+                          </span>
                         </>
                       ) : (
                         <>

@@ -377,7 +377,7 @@ export default function FriendsTab() {
                   <button
                     disabled={actionId === person.id}
                     onClick={() => handleAcceptRequest(person)}
-                    className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-dark-950 text-xs font-display font-extrabold transition-all flex items-center gap-1.5 shadow-[0_0_15px_rgba(52,211,153,0.35)]"
+                    className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-dark-950 text-xs font-display font-extrabold transition-all flex items-center gap-1.5"
                   >
                     <Check className="w-4 h-4 stroke-[2.5]" />
                     <span>Aceitar</span>

@@ -254,7 +254,7 @@ export default function OwnerNewBookingModal({
             <button
               type="submit"
               disabled={submitting}
-              className="px-6 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-dark-950 font-display font-black text-xs sm:text-sm shadow-[0_0_20px_rgba(52,211,153,0.4)] flex items-center gap-2"
+              className="px-6 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-dark-950 font-display font-black text-xs sm:text-sm flex items-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
               {submitting ? 'Salvando...' : 'Confirmar no Quadro'}

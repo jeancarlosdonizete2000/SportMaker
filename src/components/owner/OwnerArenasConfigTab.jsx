@@ -482,7 +482,7 @@ export default function OwnerArenasConfigTab({
             className={`px-4 py-2.5 rounded-xl font-display font-extrabold text-xs sm:text-sm flex items-center gap-2 transition-all ${
               isCreatingNew
                 ? 'bg-white/10 text-white border border-white/20'
-                : 'bg-emerald-400 hover:bg-emerald-300 text-dark-950 shadow-[0_0_20px_rgba(52,211,153,0.35)]'
+                : 'bg-emerald-400 hover:bg-emerald-300 text-dark-950'
             }`}
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -1340,7 +1340,7 @@ export default function OwnerArenasConfigTab({
           <button
             type="submit"
             disabled={saving}
-            className="px-7 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-dark-950 font-display font-black text-sm shadow-[0_0_25px_rgba(52,211,153,0.4)] flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+            className="px-7 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-dark-950 font-display font-black text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
             {saving

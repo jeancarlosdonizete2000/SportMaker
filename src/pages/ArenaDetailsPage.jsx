@@ -828,7 +828,7 @@ export default function ArenaDetailsPage({
               type="button"
               onClick={() => setMatchVisibility('friends')}
               className={`p-4 rounded-2xl border text-left transition-all flex items-start gap-3.5 ${matchVisibility === 'friends'
-                  ? 'bg-emerald-400/15 border-emerald-400 shadow-[0_0_20px_rgba(52,211,153,0.3)]'
+                  ? 'bg-emerald-400/15 border-emerald-400'
                   : 'bg-dark-950/80 border-white/10 hover:border-white/30'
                 }`}
             >
