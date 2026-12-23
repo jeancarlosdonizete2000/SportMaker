@@ -11,6 +11,9 @@ import { hashPassword, verifyPassword, signJwtToken, verifyJwtToken } from './se
 const app = express();
 app.set('trust proxy', 1);
 
+// Proteção nativa do Mongoose contra NoSQL Injection em filtros de consulta
+mongoose.set('sanitizeFilter', true);
+
 // Cabeçalhos HTTP de segurança (XSS, Clickjacking, MIME sniffing, etc.)
 app.use(
   helmet({
@@ -81,6 +84,40 @@ app.use(
 
 // Limite de payload JSON reduzido (proteção contra DoS de memória)
 app.use(express.json({ limit: '5mb' }));
+
+// Sanitização global contra NoSQL Injection ($operadores / chaves com ponto) e Prototype Pollution
+function sanitizeObjectInPlace(target) {
+  if (!target || typeof target !== 'object') return;
+  if (Array.isArray(target)) {
+    for (let i = 0; i < target.length; i += 1) {
+      sanitizeObjectInPlace(target[i]);
+    }
+    return;
+  }
+  for (const key of Object.keys(target)) {
+    if (
+      key.startsWith('$') ||
+      key.includes('.') ||
+      key === '__proto__' ||
+      key === 'constructor' ||
+      key === 'prototype'
+    ) {
+      delete target[key];
+      continue;
+    }
+    sanitizeObjectInPlace(target[key]);
+  }
+}
+
+app.use((req, res, next) => {
+  if (req.body && typeof req.body === 'object') {
+    sanitizeObjectInPlace(req.body);
+  }
+  if (req.query && typeof req.query === 'object') {
+    sanitizeObjectInPlace(req.query);
+  }
+  next();
+});
 
 // Rate limiting global na API e mais restrito nas rotas de autenticação
 const globalApiLimiter = rateLimit({
@@ -802,10 +839,17 @@ async function sendConfirmationEmail(toEmail, userName, verifyUrl) {
 // POST /api/auth/register - Criptografa a senha com scrypt + salt aleatório antes de salvar no MongoDB
 app.post('/api/auth/register', async (req, res) => {
   try {
-    const { name, email, password, role, arenaName, cnpj, favoriteSport, avatar } = req.body;
+    const { name, email, password, role, arenaName, cnpj, favoriteSport, avatar } = req.body || {};
 
-    if (!name || !email || !password) {
-      return res.status(400).json({ message: 'Nome, e-mail e senha são obrigatórios.' });
+    if (
+      typeof name !== 'string' ||
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      !name.trim() ||
+      !email.trim() ||
+      !password
+    ) {
+      return res.status(400).json({ message: 'Nome, e-mail e senha válidos são obrigatórios.' });
     }
 
     if (password.length < 6) {
@@ -972,10 +1016,15 @@ app.post('/api/auth/logout', (req, res) => {
 // POST /api/auth/login - Verifica o hash criptográfico (timingSafeEqual) e emite JWT assinado
 app.post('/api/auth/login', async (req, res) => {
   try {
-    const { email, password, role } = req.body;
+    const { email, password, role } = req.body || {};
 
-    if (!email || !password) {
-      return res.status(400).json({ message: 'Informe seu e-mail e senha.' });
+    if (
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      !email.trim() ||
+      !password
+    ) {
+      return res.status(400).json({ message: 'Informe um e-mail e senha válidos.' });
     }
 
     const normalizedEmail = email.toLowerCase().trim();
