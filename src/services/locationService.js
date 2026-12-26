@@ -1,5 +1,6 @@
 const STORAGE_LOCATION_KEY = 'sportmaker_user_location';
 const STORAGE_CONSENT_KEY = 'sportmaker_location_consent';
+const STORAGE_LOCATION_HISTORY_KEY = 'sportmaker_location_history';
 
 // Regiões e bairros pré-configurados com coordenadas reais para seleção manual rápida
 export const MANUAL_LOCATION_PRESETS = [
@@ -212,8 +213,66 @@ export const locationService = {
     }
   },
 
+  getLocationHistory() {
+    try {
+      const raw = localStorage.getItem(STORAGE_LOCATION_HISTORY_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
+  addLocationToHistory(locationObj) {
+    if (!locationObj || !locationObj.label) return this.getLocationHistory();
+    try {
+      const normalized = String(locationObj.label).trim().toLowerCase();
+      const prev = this.getLocationHistory().filter(
+        (item) => String(item?.label || '').trim().toLowerCase() !== normalized
+      );
+      const entry = {
+        id: `hist_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        label: String(locationObj.label).trim(),
+        neighborhood: locationObj.neighborhood || '',
+        city: locationObj.city || '',
+        lat: typeof locationObj.lat === 'number' ? locationObj.lat : null,
+        lng: typeof locationObj.lng === 'number' ? locationObj.lng : null,
+        mode: locationObj.mode || 'manual',
+        visitedAt: new Date().toISOString(),
+      };
+      const next = [entry, ...prev].slice(0, 8);
+      localStorage.setItem(STORAGE_LOCATION_HISTORY_KEY, JSON.stringify(next));
+      return next;
+    } catch {
+      return [];
+    }
+  },
+
+  removeLocationFromHistory(label) {
+    try {
+      const normalized = String(label || '').trim().toLowerCase();
+      const next = this.getLocationHistory().filter(
+        (item) => String(item?.label || '').trim().toLowerCase() !== normalized
+      );
+      localStorage.setItem(STORAGE_LOCATION_HISTORY_KEY, JSON.stringify(next));
+      return next;
+    } catch {
+      return [];
+    }
+  },
+
+  clearLocationHistory() {
+    try {
+      localStorage.removeItem(STORAGE_LOCATION_HISTORY_KEY);
+    } catch {
+      // ignore
+    }
+    return [];
+  },
+
   saveLocation(locationObj) {
     localStorage.setItem(STORAGE_LOCATION_KEY, JSON.stringify(locationObj));
+    this.addLocationToHistory(locationObj);
     return locationObj;
   },
 

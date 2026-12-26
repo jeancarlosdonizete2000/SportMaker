@@ -11,11 +11,10 @@ import {
   Lock,
   Sparkles,
   Compass,
+  Clock,
+  Trash2,
 } from 'lucide-react';
-import {
-  locationService,
-  MANUAL_LOCATION_PRESETS,
-} from '../../services/locationService';
+import { locationService } from '../../services/locationService';
 
 export default function LocationConsentModal({
   isOpen,
@@ -38,6 +37,9 @@ export default function LocationConsentModal({
   const [apiResults, setApiResults] = useState([]);
   const [customNeighborhood, setCustomNeighborhood] = useState('');
   const [customCity, setCustomCity] = useState('');
+  const [locationHistory, setLocationHistory] = useState(() =>
+    locationService.getLocationHistory()
+  );
 
   useEffect(() => {
     const accepted = Boolean(
@@ -45,7 +47,14 @@ export default function LocationConsentModal({
     );
     setConsentChecked(accepted);
     setErrorMsg('');
-  }, [initialConsentAccepted, isOpen]);
+    if (isOpen) {
+      let hist = locationService.getLocationHistory();
+      if (hist.length === 0 && currentLocation?.label) {
+        hist = locationService.addLocationToHistory(currentLocation);
+      }
+      setLocationHistory(hist);
+    }
+  }, [initialConsentAccepted, isOpen, currentLocation]);
 
   const handleUseBrowserGps = async () => {
     setErrorMsg('');
@@ -382,29 +391,61 @@ export default function LocationConsentModal({
               </div>
             )}
 
-            {/* Quick Neighborhood Presets */}
+            {/* Histórico de Locais Visitados pelo Usuário */}
             <div className="space-y-2">
-              <span className="block text-xs font-bold text-slate-300">
-                Ou Marque Rapidamente uma Região Esportiva:
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {MANUAL_LOCATION_PRESETS.map((preset) => (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-neon" />
+                  Histórico de Locais Visitados
+                </span>
+                {locationHistory.length > 0 && (
                   <button
-                    key={preset.id}
                     type="button"
-                    onClick={() => handleSelectManualLocation(preset)}
-                    className="p-2.5 rounded-xl bg-dark-950 hover:bg-white/10 border border-white/10 hover:border-neon/40 text-left flex items-center justify-between transition-all"
+                    onClick={() => setLocationHistory(locationService.clearLocationHistory())}
+                    className="text-[11px] font-bold text-slate-400 hover:text-red-300 transition-colors"
                   >
-                    <span className="text-xs font-semibold text-slate-200 flex items-center gap-2 truncate">
-                      <MapPin className="w-3.5 h-3.5 text-neon shrink-0" />
-                      <span className="truncate">{preset.label}</span>
-                    </span>
-                    <span className="text-[10px] font-bold text-neon shrink-0 ml-1">
-                      Marcar
-                    </span>
+                    Limpar histórico
                   </button>
-                ))}
+                )}
               </div>
+
+              {locationHistory.length === 0 ? (
+                <div className="p-3.5 rounded-xl bg-dark-950/70 border border-white/10 text-xs text-slate-400 text-center">
+                  Nenhum local visitado ainda. Use o GPS ou busque uma região acima para salvar automaticamente no seu histórico.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {locationHistory.map((item) => (
+                    <div
+                      key={item.id || item.label}
+                      className="p-2.5 rounded-xl bg-dark-950 hover:bg-white/10 border border-white/10 hover:border-neon/40 flex items-center justify-between gap-2 transition-all"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSelectManualLocation(item)}
+                        className="flex-1 min-w-0 text-left flex items-center gap-2"
+                      >
+                        <Clock className="w-3.5 h-3.5 text-neon shrink-0" />
+                        <span className="text-xs font-semibold text-slate-200 truncate">
+                          {item.label}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLocationHistory(
+                            locationService.removeLocationFromHistory(item.label)
+                          )
+                        }
+                        title="Remover do histórico"
+                        className="p-1 rounded-lg text-slate-500 hover:text-red-300 hover:bg-red-500/10 shrink-0 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Direct Custom Input */}
