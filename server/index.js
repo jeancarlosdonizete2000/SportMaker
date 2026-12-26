@@ -11,9 +11,6 @@ import { hashPassword, verifyPassword, signJwtToken, verifyJwtToken } from './se
 const app = express();
 app.set('trust proxy', 1);
 
-// Proteção nativa do Mongoose contra NoSQL Injection em filtros de consulta
-mongoose.set('sanitizeFilter', true);
-
 // Cabeçalhos HTTP de segurança (XSS, Clickjacking, MIME sniffing, etc.)
 app.use(
   helmet({
